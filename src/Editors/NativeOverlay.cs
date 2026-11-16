@@ -28,7 +28,7 @@ namespace OC2ModSettings
             {
                 int index = i;
                 T17Button button = NativeUi.CloneButton(page.ButtonTemplate, column.Content, "Choice_" + i, values[i],
-                    delegate { Close(); selected(index); });
+                    delegate { Close(); selected(index); }, page);
                 NativeUi.Box(button.GetComponent<RectTransform>(), 2, i * 48, width - 4, 44);
                 button.SetEventSystem(page.Domain); buttons.Add(button);
                 RowFocus focus = button.gameObject.AddComponent<RowFocus>(); focus.Column = column; focus.Row = button.GetComponent<RectTransform>();
@@ -41,7 +41,7 @@ namespace OC2ModSettings
         {
             RectTransform root = Begin(title + "\n" + Texts.Capture);
             T17Button clear = NativeUi.CloneButton(page.ButtonTemplate, root, "Clear", Texts.Clear,
-                delegate { Close(); selected(shortcut ? (object)new KeyboardShortcut(KeyCode.None) : KeyCode.None); });
+                delegate { Close(); selected(shortcut ? (object)new KeyboardShortcut(KeyCode.None) : KeyCode.None); }, page);
             NativeUi.Box(clear.GetComponent<RectTransform>(), 30, 160, 260, 48); clear.SetEventSystem(page.Domain);
             capture = root.gameObject.AddComponent<KeyCapture>();
             capture.Initialize(page.Domain, shortcut, delegate(object value) { Close(); selected(value); }, page.CaptureCancelled);
@@ -49,7 +49,7 @@ namespace OC2ModSettings
         }
         private RectTransform Begin(string title)
         {
-            Close(); previous = page.Domain == null ? null : page.Domain.currentSelectedGameObject;
+            Close(); page.KeyboardFeedback(); previous = page.Domain == null ? null : page.Domain.currentSelectedGameObject;
             RectTransform shield = NativeUi.Rect(parent.GetComponentInParent<Canvas>().transform,
                 "ModSettingsOverlay", Vector2.zero, Vector2.one);
             NativeUi.Backer(shield, new Color(.04f, .07f, .12f, .82f)); panel = shield.gameObject;
@@ -79,6 +79,7 @@ namespace OC2ModSettings
             if (old != null) { old.SetActive(false); UnityEngine.Object.Destroy(old); }
             if (previous != null && page.Domain != null && previous.activeInHierarchy) page.Domain.SetSelectedGameObject(previous);
             previous = null;
+            page.KeyboardFeedback();
         }
     }
 

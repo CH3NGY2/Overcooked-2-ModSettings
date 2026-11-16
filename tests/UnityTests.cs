@@ -181,6 +181,8 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         WriteGeometry(page);
         VerifyLayout(page);
         yield return new WaitForEndOfFrame();
+        IEnumerator feedback = VerifyFeedback(page); while (feedback.MoveNext()) yield return feedback.Current;
+        IEnumerator responsive = VerifyResponsiveRows(page); while (responsive.MoveNext()) yield return responsive.Current;
         IEnumerator overlays = VerifyOverlayDismiss(page); while (overlays.MoveNext()) yield return overlays.Current;
         IEnumerator scrollbars = VerifyScrollbars(page); while (scrollbars.MoveNext()) yield return scrollbars.Current;
         IEnumerator pins = VerifyPins(page); while (pins.MoveNext()) yield return pins.Current;
@@ -191,7 +193,6 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         IEnumerator colors = VerifyColorPicker(page); while (colors.MoveNext()) yield return colors.Current;
         IEnumerator actions = VerifyActions(page); while (actions.MoveNext()) yield return actions.Current;
         IEnumerator keys = VerifyKeyEditors(page); while (keys.MoveNext()) yield return keys.Current;
-        IEnumerator responsive = VerifyResponsiveRows(page); while (responsive.MoveNext()) yield return responsive.Current;
         IEnumerator lifecycle = VerifyLifecycle(page, button, root); while (lifecycle.MoveNext()) yield return lifecycle.Current;
         for (int i = 0; i < 3; i++)
         {

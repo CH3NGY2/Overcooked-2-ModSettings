@@ -11,7 +11,7 @@ namespace OC2ModSettings
             RectTransform body = Begin(title);
             colorPicker = body.gameObject.AddComponent<ColorPicker>();
             colorPicker.Initialize(page, current, preview, commit, cancelled);
-            T17Button close = NativeUi.CloneButton(page.ButtonTemplate, body, "ClosePicker", Texts.Close, Close);
+            T17Button close = NativeUi.CloneButton(page.ButtonTemplate, body, "ClosePicker", Texts.Close, Close, page);
             RectTransform rect = close.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(.68f, .19f); rect.anchorMax = new Vector2(.96f, .28f);
             rect.offsetMin = rect.offsetMax = Vector2.zero; close.SetEventSystem(page.Domain);

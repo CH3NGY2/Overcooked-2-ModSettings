@@ -10,13 +10,10 @@ namespace OC2ModSettings
         private int pinRevision;
         private ModPin hoveredPin;
         private int CompareMods(ModConfig a, ModConfig b)
-        {
-            int order = pinned.Contains(b.Guid).CompareTo(pinned.Contains(a.Guid));
-            if (order == 0) order = System.StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
-            return order == 0 ? System.StringComparer.Ordinal.Compare(a.Guid, b.Guid) : order;
-        }
+        { return pinned.Compare(a, b); }
         internal void TogglePin(string guid)
         {
+            if (PinnedMods.IsFixed(guid)) return;
             CommitResult result = pinned.Toggle(guid); ReorderPinnedTabs();
             if (!result.Success) ShowError(result.Error);
         }
@@ -40,7 +37,7 @@ namespace OC2ModSettings
         {
             GameObject selected = Domain == null ? null : Domain.currentSelectedGameObject;
             ModPin focused = selected == null ? null : selected.GetComponentInParent<ModPin>();
-            ModPin visible = focused != null && selected == focused.Button.gameObject ? focused : (hoveredPin != null ? hoveredPin : focused);
+            ModPin visible = focused != null && focused.Button != null && selected == focused.Button.gameObject ? focused : (hoveredPin != null ? hoveredPin : focused);
             foreach (T17Button tab in tabs)
             {
                 ModPin pin = tab.GetComponent<ModPin>(); bool isPinned = pinned.Contains(pin.Guid);

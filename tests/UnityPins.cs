@@ -21,9 +21,28 @@ public sealed partial class ModSettingsUnityTests
         for (int i = 0; i < originalOrder.Length; i++) originalOrder[i] = page.Left.Content.GetChild(i).name;
         float left = page.Left.Content.anchoredPosition.y, right = page.Right.Content.anchoredPosition.y;
         Transform activeRow = page.Right.Content.Find("Setting_Types_boolean");
+        Transform fixedRow = page.Left.Content.Find("Mod_" + PinnedMods.FixedFirstGuid);
+        if (fixedRow != null)
+        {
+            Check(fixedRow.GetSiblingIndex() == 0 && fixedRow.GetComponent<ModPin>().Button == null && fixedRow.Find("Pin") == null,
+                "HostUtilities is fixed first without a pin control");
+            string before = File.ReadAllText(ModSettingsPlugin.Instance.Config.ConfigFilePath);
+            page.TogglePin(PinnedMods.FixedFirstGuid);
+            Check(!ModSettingsPlugin.Instance.Pins.Contains(PinnedMods.FixedFirstGuid)
+                && File.ReadAllText(ModSettingsPlugin.Instance.Config.ConfigFilePath) == before,
+                "fixed HostUtilities row ignores attempted toggles without writing configuration");
+            T17Button host = fixedRow.GetComponent<T17Button>();
+            page.Left.Reveal(fixedRow as RectTransform); page.Domain.SetSelectedGameObject(host.gameObject); yield return null; yield return null;
+            Selectable rightTarget = host.navigation.selectOnRight;
+            Move(host, page, MoveDirection.Right, Vector2.right); yield return null; yield return null;
+            Check(rightTarget != null && page.Domain.currentSelectedGameObject == rightTarget.gameObject,
+                "fixed HostUtilities row navigates directly right without a missing pin target");
+            page.Domain.SetSelectedGameObject(active.gameObject); yield return null; yield return null;
+        }
+        left = page.Left.Content.anchoredPosition.y; right = page.Right.Content.anchoredPosition.y;
         Submit(candidate.Button, page); yield return null; yield return null;
-        Check(ModSettingsPlugin.Instance.Pins.Contains(guid) && page.Left.Content.GetChild(0) == candidate.Owner.transform,
-            "pin moves GUID owner before alphabetically sorted unpinned MODs");
+        Check(ModSettingsPlugin.Instance.Pins.Contains(guid) && page.Left.Content.GetChild(fixedRow == null ? 0 : 1) == candidate.Owner.transform,
+            "pin moves owner below fixed HostUtilities and before ordinary MODs");
         Check(activeRow != null && page.Right.Content.Find("Setting_Types_boolean") == activeRow,
             "pinning a different MOD does not activate it");
         Check(Mathf.Abs(left - page.Left.Content.anchoredPosition.y) < 1 && Mathf.Abs(right - page.Right.Content.anchoredPosition.y) < 1,

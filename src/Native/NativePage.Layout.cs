@@ -23,7 +23,7 @@ namespace OC2ModSettings
             // Values can change while hidden without a structural API refresh. Keep the existing
             // controls and callbacks, but always read the current ConfigEntry values on reopening.
             foreach (EditorRow editor in editors) editor.Refresh();
-            WireNavigation(); ShowHelp(active == null ? null : active.Description); RefreshPins();
+            WireNavigation(); RefreshFeedback(); RefreshPins();
             StopAllCoroutines(); StartCoroutine(RestoreLayout(false, false));
         }
         internal void Reload()
@@ -68,7 +68,7 @@ namespace OC2ModSettings
                 {
                     ModConfig mod = mods[i];
                     T17Button button = NativeUi.CloneButton(ButtonTemplate, Left.Content, "Mod_" + mod.Guid, mod.Name,
-                        delegate { Activate(mod.Guid); });
+                        delegate { Activate(mod.Guid); }, this);
                     NativeUi.Box(button.GetComponent<RectTransform>(), 4, i * 72, Mathf.Max(100, width - 8), 68);
                     foreach (T17Text text in button.GetComponentsInChildren<T17Text>(true))
                     {
@@ -173,7 +173,7 @@ namespace OC2ModSettings
         {
             System.Diagnostics.Stopwatch budget = System.Diagnostics.Stopwatch.StartNew();
             NativeUi.ClearChildren(Right.Content);
-            ShowHelp(active == null ? null : active.Description);
+            ShowHelp(null);
             float width = Mathf.Max(300, Right.Viewport.rect.width), y = 0;
             search.SetValue(query); rightControls.Add(search);
             T17Button advanced = ActionButton(Texts.Advanced + (PageMemory.Advanced ? " ✓" : ""), 0, y, width * .45f,
@@ -218,7 +218,7 @@ namespace OC2ModSettings
         }
         internal T17Button ActionButton(string label, float x, float y, float width, Action click)
         {
-            T17Button button = NativeUi.CloneButton(ButtonTemplate, Right.Content, label, label, click);
+            T17Button button = NativeUi.CloneButton(ButtonTemplate, Right.Content, label, label, click, this);
             NativeUi.Box(button.GetComponent<RectTransform>(), x + 3, y, Mathf.Max(20, width - 6), 42);
             button.SetEventSystem(Domain);
             foreach (T17Text text in button.GetComponentsInChildren<T17Text>(true))
@@ -243,24 +243,18 @@ namespace OC2ModSettings
         }
         private void ShowHelp(string description)
         {
-            NativeUi.Label(help.transform, string.IsNullOrEmpty(description) ? Texts.Hint : description + "  " + Texts.Hint);
+            NativeUi.Label(help.transform, description ?? "");
             help.color = Color.white;
         }
         internal void ClearError()
         {
-            GameObject selected = Domain == null ? null : Domain.currentSelectedGameObject;
-            foreach (EditorRow row in editors)
-                if (row.Owns(selected)) { ShowHelp(row.Row.Metadata.Description); return; }
-            ShowHelp(active == null ? null : active.Description);
+            RefreshFeedback();
         }
         internal void ShowError(string error) { NativeUi.Label(help.transform, error); help.color = new Color(.7f, .08f, .05f); }
         private void UpdateSelectionMarker()
         {
             for (int i = 0; i < tabs.Count; i++)
             {
-                ColorBlock colors = tabs[i].colors;
-                colors.normalColor = mods[i] == active ? new Color(.65f, 1f, .72f) : Color.white;
-                tabs[i].colors = colors;
                 NativeUi.Label(tabs[i].transform, (mods[i] == active ? "● " : "") + mods[i].Name);
             }
         }
@@ -273,10 +267,11 @@ namespace OC2ModSettings
                 Navigation n = new Navigation { mode = Navigation.Mode.Explicit };
                 n.selectOnUp = i > 0 ? tabs[i - 1] : null; n.selectOnDown = i + 1 < tabs.Count ? tabs[i + 1] : null;
                 ModPin pin = tabs[i].GetComponent<ModPin>();
-                n.selectOnRight = pin.Button; tabs[i].navigation = n;
+                n.selectOnRight = pin.Button == null ? remembered : pin.Button; tabs[i].navigation = n;
+                if (pin.Button == null) continue;
                 Navigation pinNav = n; pinNav.selectOnLeft = tabs[i]; pinNav.selectOnRight = remembered;
-                pinNav.selectOnUp = i > 0 ? tabs[i - 1].GetComponent<ModPin>().Button : null;
-                pinNav.selectOnDown = i + 1 < tabs.Count ? tabs[i + 1].GetComponent<ModPin>().Button : null;
+                pinNav.selectOnUp = i > 0 ? (Selectable)tabs[i - 1].GetComponent<ModPin>().Button ?? tabs[i - 1] : null;
+                pinNav.selectOnDown = i + 1 < tabs.Count ? (Selectable)tabs[i + 1].GetComponent<ModPin>().Button ?? tabs[i + 1] : null;
                 pin.Button.navigation = pinNav;
             }
             for (int i = 0; i < rightControls.Count; i++)
@@ -289,14 +284,11 @@ namespace OC2ModSettings
                 RowFocus focus = control.GetComponent<RowFocus>();
                 if (focus == null) focus = control.gameObject.AddComponent<RowFocus>();
                 focus.Column = control == search ? null : Right; if (focus.Row == null) focus.Row = control.GetComponent<RectTransform>();
-                RowFocus captured = focus;
                 focus.Selected = delegate
                 {
                     onRight = true;
                     RefreshPins();
-                    foreach (EditorRow row in editors)
-                        if (row.Root == captured.Row) { ShowHelp(row.Row.Metadata.Description); return; }
-                    ShowHelp(active == null ? null : active.Description);
+                    RefreshFeedback();
                 };
             }
             foreach (EditorRow row in editors)

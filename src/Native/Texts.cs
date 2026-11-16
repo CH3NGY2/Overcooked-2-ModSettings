@@ -29,6 +29,5 @@ namespace OC2ModSettings
         internal static string ReadOnly { get { return Pick("只读：此类型没有可靠的文本转换器。", "Read-only: no reliable text converter for this type."); } }
         internal static string Locked { get { return Pick("只读：由 MOD 声明。", "Read-only: declared by the MOD."); } }
         internal static string Capture { get { return Pick("按下按键或组合键；Esc 取消", "Press a key or shortcut; Esc cancels"); } }
-        internal static string Hint { get { return Pick("有效输入和开关立即保存；滑条松手保存。返回取消未保存预览。", "Valid input and toggles save immediately; sliders save on release. Back cancels unsaved previews."); } }
     }
 }

@@ -20,5 +20,6 @@
   <ItemGroup><Compile Include="UnityOpeningPerformance.cs" /></ItemGroup>
   <ItemGroup><Compile Include="UnityResponsiveRows.cs" /></ItemGroup>
   <ItemGroup><Compile Include="UnityColorPicker.cs" /><Compile Include="UnityActions.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="UnityFeedback.cs" /></ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

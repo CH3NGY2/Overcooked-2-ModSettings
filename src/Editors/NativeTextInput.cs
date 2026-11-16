@@ -23,7 +23,7 @@ namespace OC2ModSettings
         private IMECompositionMode previousIme;
         internal static NativeTextInput Create(NativePage page, Transform parent, string name, string value, string hint, Action<string> confirmed)
         {
-            // Preserve the native button sprites and backer for inputs and the fixed search field.
+            // Reuse the same button hierarchy and theme for fields and the fixed search input.
             T17Button template = NativeUi.CloneButton(page.ButtonTemplate, parent, name, "", delegate { });
             RectTransform rect = template.GetComponent<RectTransform>();
             Graphic graphic = template.targetGraphic; ColorBlock colors = template.colors;
@@ -37,6 +37,7 @@ namespace OC2ModSettings
             input.label.resizeTextForBestFit = true; input.label.resizeTextMinSize = 12; input.label.resizeTextMaxSize = 22;
             input.label.color = Color.white;
             input.SetEventSystem(page.Domain); input.onClick.AddListener(input.Begin);
+            NativeUi.ThemeControl(input, page);
             input.RefreshLabel(); return input;
         }
         internal void SetValue(string value) { Value = value; if (!HasPending) RefreshLabel(); }

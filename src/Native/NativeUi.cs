@@ -39,6 +39,8 @@ namespace OC2ModSettings
             { text.m_NonLocalizedKeyboardText = string.Empty; text.SetNonLocalizedText(value); }
         }
         internal static T17Button CloneButton(T17Button source, Transform parent, string name, string label, Action click)
+        { return CloneButton(source, parent, name, label, click, null); }
+        internal static T17Button CloneButton(T17Button source, Transform parent, string name, string label, Action click, NativePage page)
         {
             GameObject go = UnityEngine.Object.Instantiate(source.gameObject, parent, false); go.name = name;
             Strip(go); T17Button button = go.GetComponent<T17Button>();
@@ -57,7 +59,16 @@ namespace OC2ModSettings
                 text.gameObject.SetActive(true);
             }
             button.onClick.AddListener(delegate { click(); }); button.interactable = true; Label(go.transform, label); go.SetActive(true);
+            if (page != null) ThemeControl(button, page);
             return button;
+        }
+        internal static void ThemeControl(Selectable control, NativePage page)
+        {
+            Image backer = control.GetComponent<Image>(); if (backer == null) backer = control.gameObject.AddComponent<Image>();
+            backer.sprite = null; backer.overrideSprite = null; backer.material = null; backer.type = Image.Type.Simple; backer.raycastTarget = true;
+            foreach (Graphic graphic in control.GetComponentsInChildren<Graphic>(true))
+                if (graphic != backer && !(graphic is Text)) { graphic.enabled = false; graphic.raycastTarget = false; }
+            control.targetGraphic = backer; SettingsControlFeedback.Attach(control, backer, page, null);
         }
         internal static T17Text Text(T17Text source, Transform parent, string name, string value, int size)
         {

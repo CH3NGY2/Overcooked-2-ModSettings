@@ -22,7 +22,8 @@ public sealed partial class ModSettingsUnityTests
         number.ChangeText("-13"); number.Cancel();
         Check((int)fixture["Types", "int"].BoxedValue == -13, "cancel ends live editing without rolling back already saved changes");
         T17Text help = page.transform.Find("SettingsBody/Explanation/Help").GetComponent<T17Text>();
-        Check(help.color == Color.white && help.text.Contains(Texts.Hint), "valid input clears the previous validation error and restores save hint");
+        Check(help.color == Color.white && !help.text.Contains("立即保存") && !help.text.Contains("save immediately"),
+            "valid input clears the validation error without restoring the removed fixed hint");
         RectTransform stringRow = page.Right.Content.Find("Setting_Types_string") as RectTransform;
         float originalWidth = (stringRow.Find("ExactValue") as RectTransform).rect.width;
         IDisposable hidden = ModSettingsPlugin.Instance.ConfigureEntryV1(fixture["Types", "string"],

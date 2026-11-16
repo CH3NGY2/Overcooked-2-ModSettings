@@ -40,10 +40,15 @@ namespace OC2ModSettings
                     RegisteredAction action = Row.Action ?? Row.Actions[i];
                     if (actionErrors.Add(action)) { page.ShowError(error.Message); ModSettingsPlugin.Instance.Report("Action.CanExecute", error); }
                 }
+                finally
+                {
+                    SettingsControlFeedback feedback = actionButtons[i].GetComponent<SettingsControlFeedback>();
+                    if (feedback != null) feedback.RefreshState();
+                }
         }
-        private void ArrangeActions(float start, float space, float top, float baseHeight, int inline)
+        private void ArrangeActions(float top, float baseHeight, int inline)
         {
-            float gap = space * .02f, unit = space * .24f;
+            float gap = ActionGap, unit = ActionUnit;
             if (inline > 0 && Root.Find("Default") != null)
             {
                 Controls.Remove(actionButtons[0]);
@@ -51,9 +56,9 @@ namespace OC2ModSettings
             }
             for (int i = 0; i < actionButtons.Count; i++)
             {
-                float x = Row.Action != null ? start : i < inline
+                float x = Row.Action != null ? 1 - unit : i < inline
                     ? 1 - (Root.Find("Default") == null ? 0 : unit + gap) - unit
-                    : start + ((i - inline) % 3) * (unit + gap);
+                    : 1 - unit - (2 - (i - inline) % 3) * (unit + gap);
                 float y = Row.Action != null || i < inline ? top : baseHeight + ((i - inline) / 3) * 54;
                 Place(actionButtons[i].name, x, x + unit, y, 48);
             }

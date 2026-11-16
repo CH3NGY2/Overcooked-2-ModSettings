@@ -84,6 +84,22 @@ public sealed partial class ModSettingsUnityTests
         Check(!picker.Plane.Pending && !ActualColor.Equals(before), "second native confirm saves directional plane adjustment");
         Check(picker.Alpha.navigation.selectOnDown == picker.Hex && picker.Hex.navigation.selectOnRight.transform.IsChildOf(picker.transform),
             "modal explicit navigation remains within the picker");
+        yield return new WaitForSecondsRealtime(.35f);
+        Check(SameColor(picker.Hex.targetGraphic.color, SettingsControlFeedback.Normal)
+            && SameColor(alpha.targetGraphic.color, SettingsControlFeedback.Normal)
+            && SameColor(picker.Hex.targetGraphic.canvasRenderer.GetColor(), Color.white)
+            && SameColor(alpha.targetGraphic.canvasRenderer.GetColor(), Color.white),
+            "modal inputs retain exact normal blue after the native tint tween duration");
+        HoverSettings(page, picker.Hex.GetComponent<RectTransform>(), new Vector2(.5f, .5f));
+        Check(SameColor(picker.Hex.targetGraphic.color, SettingsControlFeedback.Highlight)
+            && SameColor(alpha.targetGraphic.color, SettingsControlFeedback.Normal)
+            && SameColor(picker.Hex.targetGraphic.canvasRenderer.GetColor(), Color.white),
+            "modal Hex highlights only its own input without a leftover native tint");
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "color-picker-focus.png")); yield return new WaitForEndOfFrame(); yield return null;
+        page.KeyboardFeedback(); page.Domain.SetSelectedGameObject(picker.Plane.gameObject); yield return null;
+        File.WriteAllText(Path.Combine(output, "picker-theme.txt"), "Hex=" + picker.Hex.targetGraphic.color
+            + " canvas=" + picker.Hex.targetGraphic.canvasRenderer.GetColor() + "\nAlpha=" + alpha.targetGraphic.color
+            + " canvas=" + alpha.targetGraphic.canvasRenderer.GetColor());
         File.AppendAllText(Path.Combine(output, "color-picker-geometry.txt"), "Screen=" + Screen.width + "x" + Screen.height + " row=" + row.rect
             + " hex=" + hexBounds + " preview=" + swatchBounds + " pick=" + pickBounds + "\n");
         foreach (string name in new string[] { "SaturationValue", "Hue", "Alpha", "Hex", "ColorPreview", "ExactAlpha", "ClosePicker" })

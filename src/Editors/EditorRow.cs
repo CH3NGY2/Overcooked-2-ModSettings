@@ -33,7 +33,8 @@ namespace OC2ModSettings
             NativeUi.Backer(editor.Root, new Color(1, 1, 1, .08f)).raycastTarget = false;
             RectTransform name = NativeUi.Rect(editor.Root, "Name", new Vector2(.01f, .08f), new Vector2(.32f, .92f));
             T17Text label = NativeUi.Text(page.TextTemplate, name, "Text", row.Metadata.Name, 22);
-            label.color = new Color(.10f, .20f, .27f); label.resizeTextForBestFit = false;
+            label.color = Color.white; label.resizeTextForBestFit = false;
+            editor.Root.gameObject.AddComponent<SettingsRowFeedback>().Initialize(page, row);
             if (row.Entry != null)
             {
                 if (page.Catalog.Renderers.TryGet(row.Entry, out editor.renderer) && !row.Metadata.ReadOnly) editor.BuildCustom();
@@ -50,7 +51,7 @@ namespace OC2ModSettings
         }
         private T17Button Button(string name, string label, float min, float max, Action click)
         {
-            T17Button button = NativeUi.CloneButton(page.ButtonTemplate, Root, name, label, click);
+            T17Button button = NativeUi.CloneButton(page.ButtonTemplate, Root, name, label, click, page);
             RectTransform rect = button.GetComponent<RectTransform>(); rect.anchorMin = new Vector2(min, .10f); rect.anchorMax = new Vector2(max, .62f);
             rect.offsetMin = new Vector2(3, 2); rect.offsetMax = new Vector2(-3, -2);
             button.SetEventSystem(page.Domain); Controls.Add(button);
@@ -80,7 +81,7 @@ namespace OC2ModSettings
             {
                 Button("Capture", Texts.Rebind, 0, .80f, delegate { page.Overlay.Capture(Row.Metadata.Name, true, Commit); });
                 valueLabel = NativeUi.Text(page.TextTemplate, NativeUi.Rect(Root, "ShortcutValue", Vector2.zero, Vector2.one), "Text", "", 22);
-                valueLabel.color = new Color(.10f, .20f, .27f);
+                valueLabel.color = Color.white;
             }
             else if (type.IsEnum || Choices() != null)
             {

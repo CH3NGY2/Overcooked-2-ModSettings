@@ -101,8 +101,8 @@ namespace OC2ModSettings
             searchRect.anchorMin = new Vector2(.61f, .89f); searchRect.anchorMax = new Vector2(.97f, .89f);
             searchRect.sizeDelta = new Vector2(0, 46); searchRect.anchoredPosition = Vector2.zero;
             // Leave the native frame's lower-left notch clear; use the footer before Close.
-            help = NativeUi.Text(TextTemplate, NativeUi.Rect(body, "Explanation", new Vector2(.21f, .105f), new Vector2(.73f, .165f)), "Help", Texts.Hint, 18);
-            T17Button close = NativeUi.CloneButton(ButtonTemplate, body, "CloseModSettings", Texts.Close, delegate { Hide(true, false); });
+            help = NativeUi.Text(TextTemplate, NativeUi.Rect(body, "Explanation", new Vector2(.21f, .105f), new Vector2(.73f, .165f)), "Help", "", 18);
+            T17Button close = NativeUi.CloneButton(ButtonTemplate, body, "CloseModSettings", Texts.Close, delegate { Hide(true, false); }, this);
             RectTransform rect = close.GetComponent<RectTransform>(); rect.anchorMin = new Vector2(.75f, .105f); rect.anchorMax = new Vector2(.965f, .16f);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             Overlay = new NativeOverlay(this, body);
@@ -130,6 +130,7 @@ namespace OC2ModSettings
             Left.Bar.SetEventSystem(Domain); Right.Bar.SetEventSystem(Domain);
             foreach (T17Button button in GetComponentsInChildren<T17Button>(true)) button.SetEventSystem(Domain);
             RefreshContent();
+            KeyboardFeedback();
         }
         private void Invited() { Hide(false, false); }
         internal void Cancel()
@@ -171,6 +172,10 @@ namespace OC2ModSettings
             if (!ownedState) return; ownedState = false;
             StopContentBuild();
             hoveredPin = null;
+            hoveredRow = null; hoveredControl = null;
+            if (litRow != null) litRow.Paint(false);
+            if (litControl != null) litControl.Paint(false);
+            litRow = null; litControl = null;
             CancelEdits(); InviteMonitor.InviteAccepted -= Invited; RestoreBackground();
             ReleaseGameplayInput();
             if (engagement != null) { engagement.Release(); engagement = null; }

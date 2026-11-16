@@ -24,6 +24,7 @@ namespace OC2ModSettings
             Image knob = NativeUi.Backer(handle, new Color(.9f, .94f, .98f));
             PreviewSlider slider = root.gameObject.AddComponent<PreviewSlider>(); slider.targetGraphic = knob;
             slider.handleRect = handle; slider.minValue = 0; slider.maxValue = 1; slider.SetEventSystem(page.Domain);
+            SettingsControlFeedback.Attach(slider, background, page, knob);
             slider.onValueChanged.AddListener(delegate(float v) { slider.Pending = true; preview(v); });
             background.raycastTarget = true; return slider;
         }

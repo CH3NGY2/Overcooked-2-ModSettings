@@ -67,6 +67,23 @@ internal static class CoreTests
             actionSpec["CanExecute"] = "invalid";
             rejected = false; try { RegisteredAction.Read("owner", "action", actionSpec); } catch (ArgumentException) { rejected = true; }
             Check(rejected, "action contract rejects incorrectly typed optional callbacks");
+            ConfigFile navigation = new ConfigFile(Path.Combine(root, "pins.cfg"), false); navigation.SaveOnConfigSet = false;
+            ConfigEntry<string> savedPins = navigation.Bind("Navigation", "PinnedMods", PinnedMods.FixedFirstGuid + "\nfixture.pinned", "");
+            using (PinnedMods pins = new PinnedMods(navigation))
+            {
+                ModConfig host = new ModConfig { Guid = PinnedMods.FixedFirstGuid, Name = "ZZ HostUtilities" };
+                ModConfig pinned = new ModConfig { Guid = "fixture.pinned", Name = "ZZ Pinned" };
+                ModConfig normal = new ModConfig { Guid = "fixture.normal", Name = "AA Normal" };
+                List<ModConfig> mods = new List<ModConfig>(new ModConfig[] { normal, pinned, host }); mods.Sort(pins.Compare);
+                Check(mods[0] == host && mods[1] == pinned && mods[2] == normal, "HostUtilities fixed row precedes pinned and ordinary MODs");
+                string oldPins = savedPins.Value; int oldRevision = pins.Revision;
+                Check(pins.Toggle(host.Guid).Success && !pins.Contains(host.Guid) && savedPins.Value == oldPins && pins.Revision == oldRevision,
+                    "fixed row ignores pin toggles without saving or invalidating the page");
+                Check(pins.Toggle(normal.Guid).Success && pins.Contains(pinned.Guid) && pins.Contains(normal.Guid)
+                    && !savedPins.Value.Contains(host.Guid), "normal pin updates preserve other pins and remove legacy fixed-row entry");
+                mods.Remove(host); mods.Sort(pins.Compare);
+                Check(mods[0] == normal && mods[1] == pinned, "absent HostUtilities creates no placeholder and pinned names remain sorted");
+            }
             Console.WriteLine("PASS: " + assertions + " core assertions"); return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }

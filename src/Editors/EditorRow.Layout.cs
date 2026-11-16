@@ -4,6 +4,8 @@ namespace OC2ModSettings
 {
     internal sealed partial class EditorRow
     {
+        // Use the narrowest supported action area for a shared button column on every row.
+        private const float ActionUnit = .49f * .24f, ActionGap = .74f * .02f;
         private void Arrange()
         {
             if (custom != null)
@@ -13,16 +15,17 @@ namespace OC2ModSettings
                 RectTransform content = Root.Find("CustomEditor") as RectTransform;
                 content.anchorMin = new Vector2(.02f, 0); content.anchorMax = new Vector2(.99f, 1);
                 float before = Height;
-                ArrangeActions(.26f, .74f, 10, before, 0);
+                ArrangeActions(10, before, 0);
                 content.offsetMin = new Vector2(3, 8 + Height - before); content.offsetMax = new Vector2(-3, -46); return;
             }
             float width = Mathf.Max(300, page.Right.Viewport.rect.width - 32);
             T17Text label = Root.Find("Name").GetComponentInChildren<T17Text>(true);
             float name = NameShare((label.preferredWidth + 16) / width);
-            float start = name + .02f, space = 1 - start;
-            float gap = space * .02f, button = space * .24f;
+            float start = name + .02f;
+            float gap = ActionGap, button = ActionUnit;
             float end = Root.Find("Default") == null ? 1 : 1 - button - gap;
             int inline = Row.Action == null && actionButtons.Count > 0 && components.Count == 0 && hex == null && slider == null ? 1 : 0;
+            if (inline > 0 && end - button - gap - start < 160 / width) inline = 0;
             if (inline > 0) end -= button + gap;
             Height = components.Count > 0 ? 88 : 68;
             TextGenerationSettings settings = label.GetGenerationSettings(new Vector2(name * width - 16, 0));
@@ -42,7 +45,7 @@ namespace OC2ModSettings
             Place("Default", 1 - button, 1, top, 48);
             Place("ExactValue", start, end, top, 48);
             float primaryHeight = Height;
-            ArrangeActions(start, space, top, primaryHeight, inline);
+            ArrangeActions(top, primaryHeight, inline);
             if (slider != null)
             {
                 float exact = end - button;
@@ -52,7 +55,7 @@ namespace OC2ModSettings
             }
             if (hex != null)
             {
-                float previewStart = end - button - gap - space * .12f;
+                float previewStart = end - button - gap - .06f;
                 Place("Hex", start, previewStart - gap, top, 48);
                 Place("ColorPreview", previewStart, end - button - gap, top, 48);
                 Place("PickColor", end - button, end, top, 48); return;
@@ -77,7 +80,7 @@ namespace OC2ModSettings
         {
             T17Text axis = NativeUi.Text(page.TextTemplate,
                 NativeUi.Rect(Root, "Axis_" + name, Vector2.zero, Vector2.one), "Label", name, 16);
-            axis.color = new Color(.10f, .20f, .27f); axis.alignment = TextAnchor.MiddleCenter;
+            axis.color = Color.white; axis.alignment = TextAnchor.MiddleCenter;
         }
         private void Place(string name, float min, float max, float top, float height)
         {

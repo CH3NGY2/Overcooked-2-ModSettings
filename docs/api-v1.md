@@ -57,6 +57,8 @@ Func<RectTransform, ConfigEntryBase, IDictionary<string, object>, IDisposable> C
 
 每次重建调用 Create，参数是该行容器、原配置项和 host 能力字典。必须返回独立行实例的 IDisposable；销毁时移除监听器、释放自有资源。工厂失败会显示错误并回退只读。不要在注册字典存跨行共享状态。
 
+关闭页面会 Cancel 并释放输入捕获，但保留完整页面与行实例；目录、元数据、语言或输入域不变时，再次打开只调用 Refresh，不重复 Create/Dispose。切换 MOD、结构刷新、租约替换/释放和页面销毁仍按行生命周期释放。首次构建按主线程帧预算分批执行，Create 自身不可抢占；消费方应避免在 Create/Refresh 中同步做重型计算或 I/O，且不能假定其他配置行已经创建完成。
+
 | host 键 | 委托/值 |
 |---|---|
 | `Version` | `int` 1 |

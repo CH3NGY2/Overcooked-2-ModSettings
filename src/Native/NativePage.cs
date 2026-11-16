@@ -110,7 +110,7 @@ namespace OC2ModSettings
         internal void Open(RootMenu owner, GameObject source)
         {
             if (gameObject.activeSelf) return;
-            root = owner; invoker = source; closing = false; language = Localization.GetLanguage();
+            root = owner; invoker = source; closing = false;
             ownedState = true;
             Transform world = owner.transform.Find("WorldSpaceCanvas");
             if (world != null)
@@ -129,7 +129,7 @@ namespace OC2ModSettings
             AcquireGameplayInput();
             Left.Bar.SetEventSystem(Domain); Right.Bar.SetEventSystem(Domain);
             foreach (T17Button button in GetComponentsInChildren<T17Button>(true)) button.SetEventSystem(Domain);
-            Reload();
+            RefreshContent();
         }
         private void Invited() { Hide(false, false); }
         internal void Cancel()
@@ -169,6 +169,7 @@ namespace OC2ModSettings
         private void ReleaseOwnedState()
         {
             if (!ownedState) return; ownedState = false;
+            StopContentBuild();
             hoveredPin = null;
             CancelEdits(); InviteMonitor.InviteAccepted -= Invited; RestoreBackground();
             ReleaseGameplayInput();
@@ -190,7 +191,7 @@ namespace OC2ModSettings
                 // Value notifications refresh in place; explicit Refresh or structural changes rebuild below.
                 List<ModConfig> snapshot = Catalog.Snapshot();
                 snapshot.Sort(CompareMods);
-                if (revision != Catalog.Revision || !SameShape(mods, snapshot)) Reload();
+                if (revision != Catalog.Revision || !SameShape(mods, snapshot)) Reload(snapshot);
                 else foreach (EditorRow editor in editors) editor.Refresh();
             }
         }
@@ -199,7 +200,8 @@ namespace OC2ModSettings
             if (a.Count != b.Count) return false;
             for (int i = 0; i < a.Count; i++)
             {
-                if (a[i].Guid != b[i].Guid || a[i].Name != b[i].Name || a[i].Rows.Count != b[i].Rows.Count) return false;
+                if (a[i].Guid != b[i].Guid || a[i].Name != b[i].Name || a[i].Description != b[i].Description
+                    || a[i].Rows.Count != b[i].Rows.Count) return false;
                 for (int j = 0; j < a[i].Rows.Count; j++)
                     if (!ReferenceEquals(a[i].Rows[j].Entry, b[i].Rows[j].Entry)
                         || !a[i].Rows[j].Metadata.SameAs(b[i].Rows[j].Metadata)) return false;

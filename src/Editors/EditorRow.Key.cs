@@ -12,7 +12,7 @@ namespace OC2ModSettings
         private void BuildKeyCode()
         {
             T17Button choices = Button("KeyList", "", 0, .65f, OpenKeyCodes);
-            valueLabel = choices.GetComponentInChildren<T17Text>();
+            valueLabel = choices.GetComponentInChildren<T17Text>(true);
             rebind = Button("Rebind", Texts.Rebind, .66f, .80f, BeginKeyCapture);
         }
         private void OpenKeyCodes()

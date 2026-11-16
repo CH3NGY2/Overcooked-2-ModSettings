@@ -67,7 +67,7 @@ namespace OC2ModSettings
             if (type == typeof(bool))
             {
                 T17Button toggle = Button("Toggle", "", 0, .80f, delegate { Commit(!(bool)Row.Entry.BoxedValue); });
-                valueLabel = toggle.GetComponentInChildren<T17Text>();
+                valueLabel = toggle.GetComponentInChildren<T17Text>(true);
                 valueLabel.rectTransform.offsetMin = new Vector2(70, 3);
                 RectTransform icon = NativeUi.Rect(toggle.transform, "StateIcon", new Vector2(0, .5f), new Vector2(0, .5f));
                 icon.sizeDelta = new Vector2(64, 64); icon.anchoredPosition = new Vector2(36, 0);
@@ -77,11 +77,11 @@ namespace OC2ModSettings
             else if (type == typeof(KeyboardShortcut))
             {
                 T17Button key = Button("Capture", "", 0, .80f, delegate { page.Overlay.Capture(Row.Metadata.Name, type == typeof(KeyboardShortcut), Commit); });
-                valueLabel = key.GetComponentInChildren<T17Text>();
+                valueLabel = key.GetComponentInChildren<T17Text>(true);
             }
             else if (type.IsEnum || Choices() != null)
             {
-                T17Button choice = Button("Dropdown", "", 0, .80f, OpenChoices); valueLabel = choice.GetComponentInChildren<T17Text>();
+                T17Button choice = Button("Dropdown", "", 0, .80f, OpenChoices); valueLabel = choice.GetComponentInChildren<T17Text>(true);
             }
             else if (ComponentEditor.Supports(type)) BuildComponents(width);
             else

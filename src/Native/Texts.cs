@@ -19,6 +19,7 @@ namespace OC2ModSettings
         internal static string PressKey { get { return Pick("请按键", "Press a key"); } }
         internal static string Close { get { return Pick("关闭", "Close"); } }
         internal static string Refresh { get { return Pick("刷新", "Refresh"); } }
+        internal static string Loading { get { return Pick("正在读取 MOD 设置…", "Loading MOD settings…"); } }
         internal static string Boolean(bool enabled)
         {
             string value;

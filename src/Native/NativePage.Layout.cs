@@ -8,37 +8,84 @@ namespace OC2ModSettings
 {
     internal sealed partial class NativePage
     {
+        private bool contentBuilt, builtAdvanced;
+        private T17EventSystem contentDomain;
+        private Coroutine initialBuild;
+        internal bool ContentReady { get { return contentBuilt && !rebuilding; } }
+        private void RefreshContent()
+        {
+            Catalog.ConsumeDirty();
+            List<ModConfig> snapshot = Catalog.Snapshot(); snapshot.Sort(CompareMods);
+            if (!contentBuilt || contentDomain != Domain || revision != Catalog.Revision
+                || language != Localization.GetLanguage() || builtAdvanced != PageMemory.Advanced
+                || (active == null ? PageMemory.Selected != null : active.Guid != PageMemory.Selected)
+                || !SameShape(mods, snapshot)) { Reload(snapshot); return; }
+            // Values can change while hidden without a structural API refresh. Keep the existing
+            // controls and callbacks, but always read the current ConfigEntry values on reopening.
+            foreach (EditorRow editor in editors) editor.Refresh();
+            WireNavigation(); ShowHelp(active == null ? null : active.Description); RefreshPins();
+            StopAllCoroutines(); StartCoroutine(RestoreLayout(false, false));
+        }
         internal void Reload()
         {
+            Catalog.ConsumeDirty(); Reload(Catalog.Snapshot());
+        }
+        private void Reload(List<ModConfig> snapshot)
+        {
+            StopContentBuild();
+            bool firstBuild = !contentBuilt;
+            contentBuilt = false;
             Remember(); CancelEdits();
-            mods = Catalog.Snapshot();
+            mods = snapshot;
             mods.Sort(CompareMods); pinRevision = pinned.Revision; hoveredPin = null;
             revision = Catalog.Revision;
-            NativeUi.ClearChildren(Left.Content); tabs.Clear();
-            float width = Left.Viewport.rect.width;
-            for (int i = 0; i < mods.Count; i++)
-            {
-                ModConfig mod = mods[i];
-                T17Button button = NativeUi.CloneButton(ButtonTemplate, Left.Content, "Mod_" + mod.Guid, mod.Name,
-                    delegate { Activate(mod.Guid); });
-                NativeUi.Box(button.GetComponent<RectTransform>(), 4, i * 72, Mathf.Max(100, width - 8), 68);
-                foreach (T17Text text in button.GetComponentsInChildren<T17Text>(true))
-                {
-                    text.fontSize = 23; text.resizeTextForBestFit = false; text.lineSpacing = 1; text.verticalOverflow = VerticalWrapMode.Truncate;
-                    text.rectTransform.offsetMax = new Vector2(-58, -3);
-                }
-                button.SetEventSystem(Domain);
-                RowFocus focus = button.gameObject.AddComponent<RowFocus>(); focus.Column = Left; focus.Row = button.GetComponent<RectTransform>();
-                focus.Selected = delegate { onRight = false; };
-                tabs.Add(button);
-                ModPin.Create(this, button, mod.Guid);
-            }
-            Left.Height(mods.Count * 72);
+            language = Localization.GetLanguage(); contentDomain = Domain;
             string selected = PageMemory.Selected;
             active = mods.Find(delegate(ModConfig m) { return m.Guid == selected; });
             if (active == null && mods.Count > 0) active = mods[0];
-            if (active != null) PageMemory.Selected = active.Guid;
-            BuildSettings(false);
+            PageMemory.Selected = active == null ? null : active.Guid;
+            if (firstBuild)
+            {
+                rebuilding = true; search.interactable = false; ShowHelp(Texts.Loading);
+                initialBuild = StartCoroutine(LoadSettings());
+            }
+            else
+            {
+                IEnumerator tabsBuild = BuildTabs(false); while (tabsBuild.MoveNext()) { }
+                BuildSettings(false); contentBuilt = true;
+            }
+        }
+        private IEnumerator BuildTabs(bool distribute)
+        {
+            System.Diagnostics.Stopwatch budget = System.Diagnostics.Stopwatch.StartNew();
+            // Keep incomplete clones out of the live Canvas until labels, pins and geometry are ready.
+            Left.Content.gameObject.SetActive(false);
+            try
+            {
+                NativeUi.ClearChildren(Left.Content); tabs.Clear();
+                float width = Left.Viewport.rect.width;
+                for (int i = 0; i < mods.Count; i++)
+                {
+                    ModConfig mod = mods[i];
+                    T17Button button = NativeUi.CloneButton(ButtonTemplate, Left.Content, "Mod_" + mod.Guid, mod.Name,
+                        delegate { Activate(mod.Guid); });
+                    NativeUi.Box(button.GetComponent<RectTransform>(), 4, i * 72, Mathf.Max(100, width - 8), 68);
+                    foreach (T17Text text in button.GetComponentsInChildren<T17Text>(true))
+                    {
+                        text.fontSize = 23; text.resizeTextForBestFit = false; text.lineSpacing = 1; text.verticalOverflow = VerticalWrapMode.Truncate;
+                        text.rectTransform.offsetMax = new Vector2(-58, -3);
+                    }
+                    button.SetEventSystem(Domain);
+                    RowFocus focus = button.gameObject.AddComponent<RowFocus>(); focus.Column = Left; focus.Row = button.GetComponent<RectTransform>();
+                    focus.Selected = delegate { onRight = false; };
+                    tabs.Add(button);
+                    ModPin.Create(this, button, mod.Guid);
+                    if (distribute && budget.ElapsedMilliseconds >= 4)
+                    { yield return null; budget.Reset(); budget.Start(); }
+                }
+                Left.Height(mods.Count * 72);
+            }
+            finally { Left.Content.gameObject.SetActive(true); }
         }
         private void Activate(string guid)
         {
@@ -49,7 +96,83 @@ namespace OC2ModSettings
         }
         private void BuildSettings(bool focusRight)
         {
-            rebuilding = true; CancelEdits(); DisposeEditors(); rightControls.Clear(); NativeUi.ClearChildren(Right.Content);
+            StopContentBuild(); StopAllCoroutines();
+            IEnumerator build = PopulateSettings(false);
+            while (build.MoveNext()) { }
+            contentBuilt = true;
+            StartCoroutine(RestoreLayout(focusRight, true));
+        }
+        private IEnumerator LoadSettings()
+        {
+            // Show the native frame immediately, then spread first-use editor creation across
+            // frames. All ConfigFile callbacks and Unity component work stay on the main thread.
+            yield return null;
+            IEnumerator build = PopulateInitialContent();
+            bool complete = false;
+            while (true)
+            {
+                bool next; object current;
+                try { next = build.MoveNext(); current = next ? build.Current : null; }
+                catch (Exception error)
+                {
+                    ModSettingsPlugin.Instance.Report("NativePage.LoadSettings", error);
+                    ShowError(error.Message); break;
+                }
+                if (!next) { complete = true; break; }
+                yield return current;
+            }
+            initialBuild = null; rebuilding = false; contentBuilt = complete;
+            Left.Content.gameObject.SetActive(true); Right.Content.gameObject.SetActive(true); search.interactable = true;
+            if (complete) StartCoroutine(RestoreLayout(false, true));
+        }
+        private void StopContentBuild()
+        {
+            if (initialBuild == null) return;
+            StopCoroutine(initialBuild); initialBuild = null; rebuilding = false; contentBuilt = false;
+            DisposeEditors(); NativeUi.ClearChildren(Right.Content); rightControls.Clear();
+            Left.Content.gameObject.SetActive(true); Right.Content.gameObject.SetActive(true); search.interactable = true;
+        }
+        private IEnumerator PopulateInitialContent()
+        {
+            IEnumerator tabsBuild = BuildTabs(true); while (tabsBuild.MoveNext()) yield return tabsBuild.Current;
+            yield return null;
+            IEnumerator rows = PopulateSettings(true); while (rows.MoveNext()) yield return rows.Current;
+        }
+        private IEnumerator PopulateSettings(bool distribute)
+        {
+            builtAdvanced = PageMemory.Advanced;
+            rebuilding = true;
+            try
+            {
+                CancelEdits(); DisposeEditors(); rightControls.Clear();
+                bool inactive = CanBuildInactive();
+                if (inactive) Right.Content.gameObject.SetActive(false);
+                try
+                {
+                    IEnumerator rows = BuildRows(distribute);
+                    while (rows.MoveNext()) yield return rows.Current;
+                }
+                finally { if (inactive) Right.Content.gameObject.SetActive(true); }
+                WireNavigation(); UpdateSelectionMarker(); RefreshPins();
+            }
+            finally { rebuilding = false; }
+        }
+        private bool CanBuildInactive()
+        {
+            // Consumer factories may query active children during Create. Preserve that public
+            // lifecycle; only batch rows whose construction is owned entirely by this plugin.
+            if (active != null) foreach (SettingRow row in active.Rows)
+            {
+                IDictionary<string, object> renderer;
+                if (row.Matches(query, PageMemory.Advanced) && !row.Metadata.ReadOnly
+                    && Catalog.Renderers.TryGet(row.Entry, out renderer)) return false;
+            }
+            return true;
+        }
+        private IEnumerator BuildRows(bool distribute)
+        {
+            System.Diagnostics.Stopwatch budget = System.Diagnostics.Stopwatch.StartNew();
+            NativeUi.ClearChildren(Right.Content);
             ShowHelp(active == null ? null : active.Description);
             float width = Mathf.Max(300, Right.Viewport.rect.width), y = 0;
             search.SetValue(query); rightControls.Add(search);
@@ -83,6 +206,8 @@ namespace OC2ModSettings
                     EditorRow editor = EditorRow.Create(this, row, width - 32);
                     NativeUi.Box(editor.Root, 16, y, width - 32, editor.Height); y += editor.Height + 4;
                     editors.Add(editor); rightControls.AddRange(editor.Controls);
+                    if (distribute && budget.ElapsedMilliseconds >= 4)
+                    { yield return null; budget.Reset(); budget.Start(); }
                 }
             if (editors.Count == 0)
             {
@@ -90,10 +215,6 @@ namespace OC2ModSettings
                 NativeUi.Box(empty, 4, y, width - 8, 58); NativeUi.Text(TextTemplate, empty, "Label", Texts.Empty, 24); y += 64;
             }
             Right.Height(y);
-            WireNavigation(); UpdateSelectionMarker();
-            RefreshPins();
-            StopAllCoroutines(); StartCoroutine(RestoreLayout(focusRight));
-            rebuilding = false;
         }
         internal T17Button ActionButton(string label, float x, float y, float width, Action click)
         {
@@ -146,13 +267,14 @@ namespace OC2ModSettings
         private void WireNavigation()
         {
             T17Button current = ActiveTab();
+            Selectable remembered = RememberedControl();
             for (int i = 0; i < tabs.Count; i++)
             {
                 Navigation n = new Navigation { mode = Navigation.Mode.Explicit };
                 n.selectOnUp = i > 0 ? tabs[i - 1] : null; n.selectOnDown = i + 1 < tabs.Count ? tabs[i + 1] : null;
                 ModPin pin = tabs[i].GetComponent<ModPin>();
                 n.selectOnRight = pin.Button; tabs[i].navigation = n;
-                Navigation pinNav = n; pinNav.selectOnLeft = tabs[i]; pinNav.selectOnRight = RememberedControl();
+                Navigation pinNav = n; pinNav.selectOnLeft = tabs[i]; pinNav.selectOnRight = remembered;
                 pinNav.selectOnUp = i > 0 ? tabs[i - 1].GetComponent<ModPin>().Button : null;
                 pinNav.selectOnDown = i + 1 < tabs.Count ? tabs[i + 1].GetComponent<ModPin>().Button : null;
                 pin.Button.navigation = pinNav;
@@ -195,9 +317,10 @@ namespace OC2ModSettings
             { RectTransform rect = Right.Content.GetChild(i) as RectTransform; if (rect != null) rect.anchoredPosition -= new Vector2(0, delta); }
             Right.Height(Right.Content.rect.height + delta); WireNavigation();
         }
-        private IEnumerator RestoreLayout(bool focusRight)
+        private IEnumerator RestoreLayout(bool focusRight, bool layoutChanged)
         {
-            yield return null; Canvas.ForceUpdateCanvases(); yield return null;
+            yield return null;
+            if (layoutChanged) { Canvas.ForceUpdateCanvases(); yield return null; }
             ModMemory memory = active == null ? null : PageMemory.For(active.Guid);
             Right.Content.anchoredPosition = new Vector2(0, memory == null ? 0 : Mathf.Clamp(memory.Scroll, 0, Mathf.Max(0, Right.Content.rect.height - Right.Viewport.rect.height)));
             Selectable target = null;

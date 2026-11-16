@@ -122,6 +122,11 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         }
         RegisterFixtures(fixtureCount);
         VerifyHostIsolation();
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-modSettingsOpeningPerformance") >= 0)
+        {
+            IEnumerator performance = VerifyOpeningPerformance(root); while (performance.MoveNext()) yield return performance.Current;
+            File.WriteAllText(Path.Combine(output, "result.txt"), "PASS: " + assertions + " actual Unity opening performance assertions"); yield break;
+        }
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-modSettingsShortcutOnly") >= 0)
         {
             IEnumerator shortcutOnly = VerifyShortcut(root); while (shortcutOnly.MoveNext()) yield return shortcutOnly.Current;

@@ -16,7 +16,7 @@ namespace OC2ModSettings
             }
             float width = Mathf.Max(300, page.Right.Viewport.rect.width - 32);
             float end = Root.Find("Default") == null ? .995f : .995f - 150 / width;
-            float start = Mathf.Clamp((Root.Find("Name").GetComponentInChildren<T17Text>().preferredWidth + 26) / width, .30f, .54f);
+            float start = Mathf.Clamp((Root.Find("Name").GetComponentInChildren<T17Text>(true).preferredWidth + 26) / width, .30f, .54f);
             if (toggleIcon != null) start = Mathf.Max(start, end - 230 / width);
             Height = hex != null ? 244 : components.Count > 0 ? 88 : 68;
             Place("Name", .01f, start - .02f, 4, hex == null ? Height - 8 : 72);

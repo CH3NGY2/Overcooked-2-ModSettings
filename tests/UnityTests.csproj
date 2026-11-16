@@ -17,5 +17,6 @@
   <ItemGroup><Compile Include="UnityOverlay.cs" /></ItemGroup>
   <ItemGroup><Compile Include="UnityImmediateEditing.cs" /></ItemGroup>
   <ItemGroup><Compile Include="UnityKeyEditors.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="UnityOpeningPerformance.cs" /></ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

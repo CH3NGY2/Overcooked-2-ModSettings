@@ -23,6 +23,20 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
     private int assertions;
     private int fixtureCount = 30, expectedHosts;
     private string expectedVersion = "1.0.0";
+    private void Update()
+    {
+        if (string.IsNullOrEmpty(output)) return;
+        AcknowledgeKnownNotice();
+        // Scripted focus probes isolate physical mouse movement on both input domains.
+        NativePage cached = Shortcut.CachedPage;
+        if (cached == null) return;
+        T17StandaloneInputModule input = cached.Domain.GetComponent<T17StandaloneInputModule>();
+        if (input != null)
+        {
+            input.allowMouseInput = false; input.forceModuleActive = true;
+            AccessTools.Field(typeof(T17StandaloneInputModule), "m_CurrentMouseDelta").SetValue(input, 0f);
+        }
+    }
     private void Awake()
     {
         string[] args = Environment.GetCommandLineArgs();
@@ -147,6 +161,12 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         File.AppendAllText(Path.Combine(output, "entry-focus.txt"), "Target=" + button.targetGraphic + " transition=" + button.transition + " colors=" + button.colors.normalColor + "/" + button.colors.highlightedColor);
         ExecuteEvents.Execute(button.gameObject, new PointerEventData(root.CachedEventSystem), ExecuteEvents.pointerEnterHandler);
         yield return null; yield return null;
+        File.AppendAllText(Path.Combine(output, "entry-focus.txt"), Environment.NewLine
+            + "hover selected=" + root.CachedEventSystem.currentSelectedGameObject
+            + " pending=" + root.CachedEventSystem.GetPendingSelectedGameObject()
+            + " boundId=" + (button.GetDomain() == null ? 0 : button.GetDomain().GetInstanceID())
+            + " rootId=" + root.CachedEventSystem.GetInstanceID()
+            + " disabled=" + root.CachedEventSystem.IsDisabled() + " page=" + Shortcut.ActivePage + Environment.NewLine);
         Check(root.CachedEventSystem.currentSelectedGameObject == button.gameObject, "hovering settings entry gives it native focus");
         Check(button.targetGraphic != null && button.transform.Find("Highlight").gameObject.activeSelf,
             "focused entry shows its native highlight graphic");
@@ -163,10 +183,10 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         root.CachedEventSystem.SetSelectedGameObject(button.gameObject); yield return null; yield return null;
         ExecuteEvents.Execute(button.gameObject, new BaseEventData(root.CachedEventSystem), ExecuteEvents.submitHandler);
         yield return new WaitForSecondsRealtime(1f);
-        NativePage page = root.GetComponentInChildren<NativePage>(true);
+        NativePage page = Shortcut.CachedPage;
         Check(page != null && page.gameObject.activeInHierarchy, "entry submits to active native page");
         Check(page.GetComponent<FrontendOptionsMenu>() == null, "game options controller removed");
-        Check(page.CachedEventSystem == root.CachedEventSystem, "current player input domain bound");
+        Check(page.Domain != root.CachedEventSystem && page.Domain is GlobalEventSystem, "independent global input domain bound");
         Check(page.Left.Content.childCount >= fixtureCount, fixtureCount + " registered MODs present");
         Check(page.Left.Viewport.rect.width > 0 && page.Right.Viewport.rect.width > 0, "both column viewports laid out");
         float ratio = page.Left.Viewport.rect.width / (page.Left.Viewport.rect.width + page.Right.Viewport.rect.width);
@@ -181,6 +201,7 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         WriteGeometry(page);
         VerifyLayout(page);
         yield return new WaitForEndOfFrame();
+        IEnumerator clipping = VerifyTextClipping(page); while (clipping.MoveNext()) yield return clipping.Current;
         IEnumerator feedback = VerifyFeedback(page); while (feedback.MoveNext()) yield return feedback.Current;
         IEnumerator responsive = VerifyResponsiveRows(page); while (responsive.MoveNext()) yield return responsive.Current;
         IEnumerator overlays = VerifyOverlayDismiss(page); while (overlays.MoveNext()) yield return overlays.Current;
@@ -199,13 +220,14 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
             page.Hide(true, false); yield return null;
             ExecuteEvents.Execute(button.gameObject, new BaseEventData(root.CachedEventSystem), ExecuteEvents.submitHandler);
             yield return new WaitForSecondsRealtime(.35f);
-            Check(page.gameObject.activeInHierarchy && root.GetComponentsInChildren<NativePage>(true).Length == 1, "repeated open unique page " + i);
+            Check(page.gameObject.activeInHierarchy && Resources.FindObjectsOfTypeAll<NativePage>().Length == 1, "repeated open unique page " + i);
         }
         page.Hide(true, false); yield return null; yield return null;
         Check(root.CachedEventSystem.currentSelectedGameObject == button.gameObject, "close returns focus to MOD settings entry");
         IEnumerator shortcut = VerifyShortcut(root); while (shortcut.MoveNext()) yield return shortcut.Current;
         IEnumerator rebuild = VerifyRebuild(root, button); while (rebuild.MoveNext()) yield return rebuild.Current;
         IEnumerator scene = VerifySceneRebuild(root); while (scene.MoveNext()) yield return scene.Current;
+        IEnumerator pageDismiss = VerifyPageDismiss(); while (pageDismiss.MoveNext()) yield return pageDismiss.Current;
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-modSettingsGameplay") >= 0)
         { IEnumerator gameplay = VerifyShortcutScenes(); while (gameplay.MoveNext()) yield return gameplay.Current; }
         File.WriteAllText(Path.Combine(output, "result.txt"), "PASS: " + assertions + " actual Unity assertions");
@@ -218,6 +240,10 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
             string title = dialog.m_Title.text, message = dialog.m_Message.text;
             if ((title.Contains("FastInit") || title.Contains("快速载入") || message.Contains("FastInit v1.9")) && dialog.m_ConfirmButton != null)
                 dialog.m_ConfirmButton.onClick.Invoke();
+            // The installed HostUtilities can finish its startup network check after Ready.
+            // Decline this known update notice; never invoke its update or website actions.
+            if ((title == "MOD 更新" || title == "MOD Update") && dialog.m_DeclineButton != null)
+                dialog.m_DeclineButton.onClick.Invoke();
         }
     }
     private static void DumpHierarchy(Transform root, string file)
@@ -276,8 +302,8 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         File.WriteAllText(Path.Combine(output, "entry-restore.txt"), "Height=" + beforeHeight + "\nOwnedGrowth=" + growth + "\nReboundHeight=" + panel.rect.height + "\nPivot=" + panel.pivot);
         ExecuteEvents.Execute(replacement.gameObject, new BaseEventData(root.CachedEventSystem), ExecuteEvents.submitHandler);
         yield return new WaitForSecondsRealtime(.35f);
-        NativePage page = root.GetComponentInChildren<NativePage>(true);
-        Check(page != null && page.Domain == root.CachedEventSystem, "fresh page binds current player after teardown");
+        NativePage page = Shortcut.CachedPage;
+        Check(page != null && page.Domain is GlobalEventSystem, "entry rebind retains independent global input domain");
         page.Hide(true, false); yield return null;
     }
 }

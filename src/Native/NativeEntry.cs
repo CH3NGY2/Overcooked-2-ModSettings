@@ -9,14 +9,12 @@ namespace OC2ModSettings
         private readonly ModSettingsPlugin plugin;
         private FrontendRootMenu root;
         private T17Button anchor, button;
-        private NativePage page;
         private RectTransform panel;
         private Selectable next;
         private bool nextLinked;
         private float extension, nextAttempt;
         private GameObject placeholder;
         internal NativeEntry(ModSettingsPlugin owner) { plugin = owner; }
-        internal NativePage ActivePage { get { return page != null && page.gameObject.activeInHierarchy ? page : null; } }
         internal void Refresh(FrontendMenuBehaviour menu, GamepadUser user)
         {
             FrontendRootMenu current = menu.GetComponentInParent<FrontendRootMenu>();
@@ -77,22 +75,12 @@ namespace OC2ModSettings
             try
             {
                 if (!NativeHooks.Ready(root)) return;
-                if (page == null) page = NativePage.Create(root, plugin.Catalog);
-                page.Open(root, button.gameObject);
+                plugin.OpenSettings();
             }
             catch (Exception e) { plugin.Report("NativeEntry.Open", e); }
         }
-        internal NativePage OpenShortcut(FrontendRootMenu owner)
-        {
-            if (root != owner) { Dispose(); root = owner; }
-            NativePageTemplate.Capture(owner); Ensure();
-            if (page == null) page = NativePage.Create(root, plugin.Catalog);
-            GameObject selected = root.CachedEventSystem.currentSelectedGameObject;
-            page.Open(root, selected); return page;
-        }
         public void Dispose()
         {
-            if (page != null) { page.Hide(false, false); UnityEngine.Object.Destroy(page.gameObject); }
             if (anchor != null && anchor.navigation.selectOnDown == button)
             { Navigation n = anchor.navigation; n.selectOnDown = next; anchor.navigation = n; }
             if (nextLinked && next != null && next.navigation.selectOnUp == button)
@@ -101,7 +89,7 @@ namespace OC2ModSettings
             if (button != null) UnityEngine.Object.Destroy(button.gameObject);
             if (placeholder != null) placeholder.SetActive(true);
             placeholder = null;
-            page = null; button = anchor = null; panel = null; root = null; nextLinked = false;
+            button = anchor = null; panel = null; root = null; nextLinked = false;
         }
     }
 }

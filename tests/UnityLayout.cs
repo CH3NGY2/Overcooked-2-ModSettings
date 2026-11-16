@@ -34,9 +34,11 @@ public sealed partial class ModSettingsUnityTests
         Check(banner.yMin - left.yMax >= 8 && banner.yMin - left.yMax <= 24, "settings viewport uses space directly below native banner");
         Check(Mathf.Abs(left.yMax - right.yMax) < 1 && Mathf.Abs(left.yMin - right.yMin) < 1, "independent column viewports share top and bottom edges");
         Rect frame = ((RectTransform)body).rect;
-        Check(close.yMin >= frame.yMin + frame.height * .10f && close.yMax < right.yMin - 8 && close.xMin > help.xMax, "close and help remain inside visible native footer without overlap");
-        Check(help.xMin >= frame.xMin + frame.width * .20f && close.xMin - help.xMax >= 16
-            && help.yMax < right.yMin - 8, "footer hint clears native lower notch and close button");
+        Check(close.xMin - search.xMax >= 12 && Mathf.Abs(close.height - search.height) < .1f
+            && Mathf.Abs(close.center.y - search.center.y) < .1f && close.width >= 140,
+            "close sits right of shortened search at equal height with usable width");
+        Check(help.xMin >= frame.xMin + frame.width * .20f && help.xMax <= frame.xMax
+            && help.yMax < right.yMin - 8, "Description footer clears the native lower notch and viewport");
         File.WriteAllText(Path.Combine(output, "layout-checks.txt"), "Banner=" + banner + "\nTitleCenterDelta=" + (titleBounds.center.x - backer.rect.center.x)
             + "\nFrame=" + frame + "\nSearch=" + search + "\nBannerGap=" + (search.xMin - banner.xMax) + "\nSearchGap=" + (search.yMin - right.yMax)
             + "\nLeft=" + left + "\nRight=" + right + "\nClose=" + close + "\nHelp=" + help);

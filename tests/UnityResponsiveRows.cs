@@ -77,7 +77,8 @@ public sealed partial class ModSettingsUnityTests
             string title = "";
             while (true)
             {
-                title += "长配置名称";
+                // Add one glyph so different Canvas widths cannot skip a target tier.
+                title += "长配置名称"[title.Length % 5];
                 float preferred = measure.cachedTextGeneratorForLayout.GetPreferredWidth(title, measure.GetGenerationSettings(Vector2.zero)) / measure.pixelsPerUnit;
                 if ((preferred + 16) / width >= needed) break;
             }
@@ -91,6 +92,9 @@ public sealed partial class ModSettingsUnityTests
             RectTransform row = page.Right.Content.Find("Setting_Types_" + keys[i]) as RectTransform;
             Rect label = BoundsIn(row.Find("Name") as RectTransform, row);
             T17Text text = row.Find("Name").GetComponentInChildren<T17Text>();
+            File.AppendAllText(Path.Combine(output, "responsive-probe.txt"), keys[i] + " rowWidth=" + row.rect.width
+                + " preferredWidth=" + text.preferredWidth + " pixelsPerUnit=" + text.pixelsPerUnit
+                + " nameShare=" + label.width / row.rect.width + " expected=" + tiers[i] + Environment.NewLine);
             Check(Mathf.Abs(label.width / row.rect.width - tiers[i]) < .001f, keys[i] + ": actual font selects tier " + tiers[i]);
             Rect defaults = BoundsIn(row.Find("Default") as RectTransform, row);
             aligned &= Mathf.Abs(defaults.xMin - reset.xMin) < 1 && Mathf.Abs(defaults.width - unit) < 1;

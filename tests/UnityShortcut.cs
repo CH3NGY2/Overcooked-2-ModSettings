@@ -14,6 +14,10 @@ public sealed partial class ModSettingsUnityTests
 
     private IEnumerator ShortcutPress()
     {
+        // A real KeyDown cannot occur twice in one frame, even if loading completes between
+        // two end-of-frame coroutine continuations. Match that constraint in scripted input.
+        if ((int)AccessTools.Field(typeof(NativeShortcut), "handledFrame").GetValue(Shortcut) == Time.frameCount)
+            yield return null;
         // The exact service Tick used by Update; physical keyboard delivery is a separate check.
         Shortcut.Tick(true); yield return null; yield return null;
     }
@@ -25,7 +29,8 @@ public sealed partial class ModSettingsUnityTests
         float deadline = Time.realtimeSinceStartup + 4;
         while (shortcut.ActivePage == null && Time.realtimeSinceStartup < deadline) yield return null;
         NativePage page = shortcut.ActivePage;
-        Check(page != null && page.Domain == root.CachedEventSystem, "fixed-key path opens from frontend without submitting chef entry");
+        Check(page != null && page.Domain != root.CachedEventSystem && page.Domain is GlobalEventSystem,
+            "fixed-key path opens independent global domain without submitting chef entry");
         yield return new WaitForSecondsRealtime(.35f);
         Submit(page.Left.Content.Find("Mod_fixture.00"), page); yield return null; yield return null; yield return null;
         NativeTextInput text = page.Right.Content.Find("Setting_Types_string").GetComponentInChildren<NativeTextInput>();
@@ -47,12 +52,15 @@ public sealed partial class ModSettingsUnityTests
         yield return new WaitForSecondsRealtime(.35f);
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "shortcut-frontend.png")); yield return new WaitForEndOfFrame(); yield return null;
         shortcut.ActivePage.Hide(true, false); yield return null; yield return null;
-        Suppressor blocked = domain.Disable(this);
+        T17EventSystem native = root.CachedEventSystem;
+        Suppressor blocked = native.Disable(this);
         press = ShortcutPress(); while (press.MoveNext()) yield return press.Current;
-        Check(shortcut.ActivePage == null && domain.IsDisabled(), "fixed-key request waits without removing another live input owner");
-        domain.ReleaseSuppressor(blocked); yield return null; yield return null; yield return null;
-        Check(shortcut.ActivePage != null, "pending fixed-key request opens when native input ownership is released");
+        Check(shortcut.ActivePage == page && !domain.IsDisabled() && native.IsDisabled() && !blocked.IsReleased(),
+            "fixed key opens above a live native input owner without releasing its token");
         shortcut.ActivePage.Hide(true, false); yield return null; yield return null;
+        Check(native.IsDisabled() && !blocked.IsReleased(), "closing global page preserves another native input lease");
+        native.ReleaseSuppressor(blocked);
+        IEnumerator global = VerifyGlobalOverlay(root); while (global.MoveNext()) yield return global.Current;
     }
     private IEnumerator VerifyShortcutScenes()
     {
@@ -77,7 +85,11 @@ public sealed partial class ModSettingsUnityTests
         while (!LoadingScreenFlow.IsLoading && Time.realtimeSinceStartup < deadline) yield return null;
         Check(LoadingScreenFlow.IsLoading, "native lobby confirm starts kitchen loading after countdown");
         IEnumerator pending = ShortcutPress(); while (pending.MoveNext()) yield return pending.Current;
-        Check(Shortcut.ActivePage == null, "fixed key during loading queues without drawing over transition");
+        NativePage loadingPage = Shortcut.ActivePage;
+        Check(loadingPage != null && loadingPage.Domain is GlobalEventSystem, "fixed key opens above actual kitchen loading immediately");
+        yield return new WaitForEndOfFrame(); Canvas.ForceUpdateCanvases();
+        CheckGlobalCanvases(loadingPage, "kitchen loading");
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "shortcut-loading.png")); yield return new WaitForEndOfFrame();
         deadline = Time.realtimeSinceStartup + 75;
         while (Time.realtimeSinceStartup < deadline)
         {
@@ -90,9 +102,9 @@ public sealed partial class ModSettingsUnityTests
             "native arcade theme selection reaches an actual playable kitchen at InLevel");
         deadline = Time.realtimeSinceStartup + 8;
         while (Shortcut.ActivePage == null && Time.realtimeSinceStartup < deadline) yield return null;
-        Check(Shortcut.ActivePage != null, "queued fixed-key request follows scene loading into actual kitchen");
+        Check(Shortcut.ActivePage == loadingPage, "the same global page survives actual loading into kitchen");
         pending = ShortcutPress(); while (pending.MoveNext()) yield return pending.Current;
-        Check(Shortcut.ActivePage == null, "queued kitchen page closes through the same global toggle");
+        Check(Shortcut.ActivePage == null, "persistent kitchen page closes through the same global toggle");
         verify = VerifyGameplayShortcut("kitchen"); while (verify.MoveNext()) yield return verify.Current;
     }
     private IEnumerator VerifyGameplayShortcut(string scene)
@@ -113,17 +125,18 @@ public sealed partial class ModSettingsUnityTests
             + " disabled=" + root.CachedEventSystem.IsDisabled() + "\n");
         Check(page != null && page.gameObject.activeInHierarchy, scene + ": global key opens actual page");
         System.Collections.Generic.List<BaseMenuBehaviour> children; root.GetChildMenus(out children);
-        Check(children != null && children.Contains(page) && (!(root is InGameRootMenu) || root.GetCurrentOpenMenu() == page)
-            && page.Domain == root.CachedEventSystem && page.Domain.isActiveAndEnabled,
-            scene + ": native menu stack keeps current input domain active");
+        Check((children == null || !children.Contains(page)) && root.GetCurrentOpenMenu() == before
+            && page.Domain != root.CachedEventSystem && page.Domain.isActiveAndEnabled && root.CachedEventSystem.IsDisabled(),
+            scene + ": independent page suppresses native input without joining its menu stack");
         CheckRaycast(page.Left.Content.GetComponentInChildren<T17Button>(), page.Domain, scene + ": native controls receive topmost raycasts");
         foreach (PlayerControls player in players) Check(player.IsSuppressed(), scene + ": player input suppressed while settings open");
         Submit(page.Left.Content.Find("Mod_fixture.00"), page); yield return null; yield return null; yield return null;
         VerifyLayout(page);
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "shortcut-" + scene + ".png"));
         WriteGeometry(page); yield return new WaitForEndOfFrame(); yield return null;
-        if (root is InGameRootMenu) ((InGameRootMenu)root).DoNavigateOnUICancel();
-        else AccessTools.Method(typeof(ClientLobbyFlowController), "ShowLeaveDialog").Invoke(ClientLobbyFlowController.Instance, null);
+        // Back out of the settings column, then close through the same global input owner.
+        page.Cancel(); yield return null; yield return null;
+        page.Cancel();
         yield return null; yield return null;
         Check(Shortcut.ActivePage == null, scene + ": direct native cancel closes settings without invalid menu casts");
         Check(root.GetCurrentOpenMenu() == before, scene + ": original menu stack restored");

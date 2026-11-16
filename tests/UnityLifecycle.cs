@@ -16,6 +16,10 @@ public sealed partial class ModSettingsUnityTests
     private IEnumerator VerifySceneRebuild(FrontendRootMenu oldRoot)
     {
         int oldId = oldRoot.GetInstanceID();
+        NativePage retained = Shortcut.CachedPage;
+        Shortcut.Open(); yield return null; yield return null;
+        VerifyFontAssets(retained, "before native scene unload");
+        int pageId = retained.GetInstanceID(), domainId = retained.Domain.GetInstanceID();
         LoadingScreenFlow.LoadScene("StartScreen", GameState.NotSet);
         float deadline = Time.realtimeSinceStartup + 60;
         FrontendRootMenu current = null;
@@ -23,9 +27,24 @@ public sealed partial class ModSettingsUnityTests
         {
             AcknowledgeKnownNotice();
             current = T17FrontendFlow.Instance == null ? null : T17FrontendFlow.Instance.m_Rootmenu;
-            if (current != null && current.GetInstanceID() != oldId && NativeHooks.Ready(current)) break;
+            if (current != null && current.GetInstanceID() != oldId && NativeHooks.ProfileReady
+                && current.CurrentGamepadUser != null && !LoadingScreenFlow.IsLoading) break;
             yield return null;
         }
+        Check(Shortcut.ActivePage == retained && retained.GetInstanceID() == pageId && retained.Domain.GetInstanceID() == domainId,
+            "same DDOL page and independent domain survive actual frontend unload and rebuild");
+        CheckRaycast(retained.Left.Content.GetComponentInChildren<T17Button>(), retained.Domain,
+            "retained template controls still raycast after native bundle unload");
+        foreach (T17Text text in retained.GetComponentsInChildren<T17Text>())
+            Check(text.font != null && text.font.material != null, "retained font and material survive scene unload: " + text.name);
+        VerifyFontAssets(retained, "after native scene unload");
+        WriteSceneRecovery(current, "before hide");
+        retained.Hide(false, false); yield return null; yield return null;
+        WriteSceneRecovery(current, "two frames after hide");
+        deadline = Time.realtimeSinceStartup + 8;
+        while (!NativeHooks.Ready(current) && Time.realtimeSinceStartup < deadline)
+        { AcknowledgeKnownNotice(); yield return null; }
+        WriteSceneRecovery(current, "settled after hide");
         Check(current != null && current.GetInstanceID() != oldId && NativeHooks.Ready(current), "native loading flow recreates a distinct interactive frontend");
         Transform tab = current.transform.Find("WorldSpaceCanvas/Safezone_Rootmenu/RootTab/CustomizationOptions");
         tab.GetComponent<FrontendMenuBehaviour>().Show(current.CurrentGamepadUser, current, null, false);
@@ -34,9 +53,9 @@ public sealed partial class ModSettingsUnityTests
         Check(entrance != null && tab.GetComponentsInChildren<T17Button>(true).Length > 0, "rebuilt frontend creates settings entry");
         ExecuteEvents.Execute(entrance.gameObject, new BaseEventData(current.CachedEventSystem), ExecuteEvents.submitHandler);
         yield return new WaitForSecondsRealtime(.4f);
-        NativePage page = current.GetComponentInChildren<NativePage>(true);
-        Check(page != null && page.gameObject.activeInHierarchy && page.Domain == current.CachedEventSystem, "rebuilt page binds the current frontend input domain");
-        Check(current.GetComponentsInChildren<NativePage>(true).Length == 1 && tab.Find("ModSettingsEntry (Clone)") == null, "scene rebuild retains one settings page and entry");
+        NativePage page = Shortcut.CachedPage;
+        Check(page != null && page.gameObject.activeInHierarchy && page.Domain != current.CachedEventSystem, "rebuilt frontend reuses independent global input domain");
+        Check(Resources.FindObjectsOfTypeAll<NativePage>().Length == 1 && tab.Find("ModSettingsEntry (Clone)") == null, "scene rebuild retains one settings page and entry");
         CheckRaycast(page.Left.Content.GetComponentInChildren<T17Button>(), page.Domain, "rebuilt page receives real canvas raycasts");
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-after-scene-rebuild.png"));
         // CaptureScreenshot reads the end-of-frame state. Keep the page open through the capture.
@@ -44,6 +63,39 @@ public sealed partial class ModSettingsUnityTests
         yield return null;
         File.WriteAllText(Path.Combine(output, "scene-rebuild.txt"), "OldRoot=" + oldId + "\nNewRoot=" + current.GetInstanceID() + "\nDomain=" + page.Domain.GetInstanceID());
         page.Hide(true, false); yield return null;
+    }
+    private void WriteSceneRecovery(FrontendRootMenu current, string stage)
+    {
+        string report = stage + " profile=" + NativeHooks.ProfileReady + " loading=" + LoadingScreenFlow.IsLoading
+            + " globalDialogs=" + T17DialogBoxManager.HasGlobalDialogs()
+            + " anyDialogs=" + T17DialogBoxManager.HasAnyOpenDialogs();
+        if (current != null)
+        {
+            report += " rootId=" + current.GetInstanceID() + " active=" + current.isActiveAndEnabled
+                + " userPresent=" + (current.CurrentGamepadUser != null) + " ready=" + NativeHooks.Ready(current);
+            T17EventSystem domain = current.CachedEventSystem;
+            report += " domainPresent=" + (domain != null);
+            if (domain != null)
+            {
+                report += " domainId=" + domain.GetInstanceID() + " disabled=" + domain.IsDisabled();
+                List<Suppressor> tokens = (List<Suppressor>)AccessTools.Field(typeof(SuppressionController), "m_suppressors")
+                    .GetValue(domain.SuppressionController);
+                report += " tokenCount=" + tokens.Count;
+                foreach (Suppressor token in tokens)
+                {
+                    report += Environment.NewLine + "  released=" + token.IsReleased();
+                    foreach (System.Reflection.FieldInfo field in token.GetType().GetFields(
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                    {
+                        UnityEngine.Object owner = field.GetValue(token) as UnityEngine.Object;
+                        if (owner != null) report += " owner=" + owner.name + " type=" + owner.GetType().Name;
+                    }
+                }
+            }
+        }
+        foreach (T17DialogBox dialog in Resources.FindObjectsOfTypeAll<T17DialogBox>())
+            if (dialog.IsActive && dialog.m_Title != null) report += Environment.NewLine + "  dialog=" + dialog.m_Title.text;
+        File.AppendAllText(Path.Combine(output, "scene-recovery.txt"), report + Environment.NewLine);
     }
     private void Move(Component target, NativePage page, MoveDirection direction, Vector2 vector)
     { ExecuteEvents.Execute(target.gameObject, new AxisEventData(page.Domain) { moveDir = direction, moveVector = vector }, ExecuteEvents.moveHandler); }
@@ -64,8 +116,10 @@ public sealed partial class ModSettingsUnityTests
         Check(page.Domain.currentSelectedGameObject == tab.gameObject, "unconsumed native left returns to active tab");
         NativeTextInput text = page.Right.Content.Find("Setting_Types_string").GetComponentInChildren<NativeTextInput>();
         text.Begin();
-        Check(page.InvokeNavigateOnUICancel(), "native menu cancel dispatch accepts settings page");
-        Check(!text.HasPending && page.gameObject.activeSelf, "native cancel discards draft and retains page");
+        // The independent page owns its cancel callback; BaseMenuBehaviour's dispatch requires
+        // joining the native menu stack and rejects global pages above native dialogs.
+        page.Cancel();
+        Check(!text.HasPending && page.gameObject.activeSelf, "global cancel callback discards draft and retains page");
         ConfigEntryBase boolean = fixture["Types", "boolean"];
         IDictionary<string, object> customHost = null;
         IDisposable renderer = ModSettingsPlugin.Instance.RegisterRendererV1(boolean, new Dictionary<string, object> {

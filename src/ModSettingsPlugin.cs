@@ -18,7 +18,10 @@ namespace OC2ModSettings
         private Harmony harmony;
         private NativeEntry entry;
         private NativeShortcut shortcut;
-        internal NativePage LobbyPage { get { return shortcut == null ? null : shortcut.LobbyPage; } }
+        internal NativePage ActivePage { get { return shortcut == null ? null : shortcut.ActivePage; } }
+        internal void OpenSettings() { if (shortcut != null) shortcut.Open(); }
+        internal void Track(T17EventSystem domain) { if (shortcut != null) shortcut.Track(domain); }
+        internal void Track(PlayerControls player) { if (shortcut != null) shortcut.Track(player); }
         private bool available;
         public int GetApiVersionV1() { return 1; }
         public string GetVersionV1() { return Version; }
@@ -55,7 +58,7 @@ namespace OC2ModSettings
                 harmony = new Harmony(Guid);
                 NativeHooks.Install(harmony);
                 entry = new NativeEntry(this);
-                shortcut = new NativeShortcut(this, entry);
+                shortcut = new NativeShortcut(this);
                 available = true;
                 Logger.LogInfo("API v1 ready; selected implementation " + Version + " from " + GetType().Assembly.Location
                     + ". Duplicate versions require identical source; loader fallback requires restart/removing the failed candidate.");

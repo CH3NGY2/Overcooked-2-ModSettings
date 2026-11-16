@@ -150,10 +150,11 @@ public sealed partial class ModSettingsUnityTests
         businessDialog.Hide(); yield return null;
         close.Dispose();
         FrontendRootMenu root = T17FrontendFlow.Instance.m_Rootmenu;
-        page.Open(root, root.transform.Find("WorldSpaceCanvas/Safezone_Rootmenu/RootTab/CustomizationOptions/ModSettingsEntry").gameObject);
+        page.Open();
         yield return new WaitForSecondsRealtime(.35f);
         Check(page.Left.Content.Find("Mod_fixture.only-action") == null, "releasing last action removes action-only owner");
         Submit(page.Left.Content.Find("Mod_fixture.00"), page); yield return null;
+        Logger.LogInfo("Expected fault injection: fixture action failure and fixture predicate failure; checking action isolation.");
         Dictionary<string, object> broken = ActionDescriptor("Fault", delegate { throw new InvalidOperationException("fixture action failure"); });
         IDisposable failing = ModSettingsPlugin.Instance.RegisterActionV1("fixture.00", "fault", broken);
         yield return new WaitForSecondsRealtime(.35f);

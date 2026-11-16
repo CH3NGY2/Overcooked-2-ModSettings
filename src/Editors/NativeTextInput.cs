@@ -69,7 +69,7 @@ namespace OC2ModSettings
         {
             if (!IsEditing || Time.frameCount <= started) return;
             if (Input.GetKeyDown(KeyCode.BackQuote)) return;
-            // The native root consumes cancel on release and calls the page's ordered Cancel.
+            // The global page consumes cancel on release through its ordered Cancel handler.
             // Cancelling here on key-down would consume the draft twice across two frames.
             if (Input.GetKeyDown(KeyCode.Escape)) return;
             bool command = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) || Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);

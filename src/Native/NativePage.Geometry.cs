@@ -4,6 +4,17 @@ namespace OC2ModSettings
 {
     internal sealed partial class NativePage
     {
+        private bool ContainsPanel(Vector2 screenPoint)
+        {
+            RectTransform body = transform.Find("SettingsBody") as RectTransform;
+            RectTransform banner = body.Find("HeaderBacker") as RectTransform;
+            if (RectTransformUtility.RectangleContainsScreenPoint(banner, screenPoint, null)) return true;
+            Vector2 local;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(body, screenPoint, null, out local)) return false;
+            Rect visible = NativePageTemplate.VisibleBody, rect = body.rect;
+            return Rect.MinMaxRect(rect.xMin + visible.xMin * rect.width, rect.yMin + visible.yMin * rect.height,
+                rect.xMin + visible.xMax * rect.width, rect.yMin + visible.yMax * rect.height).Contains(local);
+        }
         private static void ResizeFrame(RectTransform body)
         {
             RectTransform canvas = body.parent as RectTransform;

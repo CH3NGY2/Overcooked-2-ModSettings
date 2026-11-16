@@ -26,8 +26,12 @@ public sealed partial class ModSettingsUnityTests
     }
     private IEnumerator VerifyFeedback(NativePage page)
     {
-        Color normal = new Color32(90, 150, 190, 255), highlight = new Color32(255, 163, 57, 255);
+        Color normal = new Color32(90, 150, 190, 255), rowNormal = new Color32(118, 173, 209, 255), highlight = new Color32(255, 163, 57, 255);
         T17Text help = page.transform.Find("SettingsBody/Explanation/Help").GetComponent<T17Text>();
+        foreach (Transform child in page.Right.Content)
+            if (child.name == "Category")
+                Check(SameColor(child.Find("Label").GetComponent<T17Text>().color, Color.white),
+                    "category heading uses the same game white as setting titles");
         foreach (SettingsRowFeedback candidate in page.Right.Content.GetComponentsInChildren<SettingsRowFeedback>())
             Check(candidate.transform.Find("Name").GetComponentInChildren<T17Text>().color == Color.white,
                 "setting title uses game white: " + candidate.name);
@@ -41,7 +45,7 @@ public sealed partial class ModSettingsUnityTests
             "row whitespace highlights only the row and displays its exact Description");
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "feedback-row.png")); yield return new WaitForEndOfFrame(); yield return null;
         HoverSettings(page, toggle.GetComponent<RectTransform>(), new Vector2(.75f, .5f));
-        Check(SameColor(toggle.targetGraphic.color, highlight) && SameColor(boolean.GetComponent<Image>().color, new Color(1, 1, 1, .08f))
+        Check(SameColor(toggle.targetGraphic.color, highlight) && SameColor(boolean.GetComponent<Image>().color, rowNormal)
             && SameColor(defaults.targetGraphic.color, normal) && help.text == fixture["Types", "boolean"].Description.Description,
             "hovering the toggle removes row highlight and highlights only that child");
         Check((toggle.transform.Find("StateIcon") as RectTransform).sizeDelta == new Vector2(64, 64), "theme retains the 64 by 64 toggle icon");
@@ -63,8 +67,12 @@ public sealed partial class ModSettingsUnityTests
         page.Right.Reveal(range); yield return null; yield return null;
         PreviewSlider slider = range.Find("Range").GetComponent<PreviewSlider>();
         HoverSettings(page, slider.GetComponent<RectTransform>(), new Vector2(.3f, .5f));
-        Check(SameColor(slider.GetComponent<Image>().color, highlight) && SameColor(range.GetComponent<Image>().color, new Color(1, 1, 1, .08f))
+        Check(SameColor(slider.GetComponent<Image>().color, highlight) && SameColor(range.GetComponent<Image>().color, rowNormal)
             && help.text == fixture["Types", "range"].Description.Description, "slider highlights its rail without highlighting the enclosing row");
+        Graphic handle = slider.handleRect.GetComponent<Graphic>();
+        Check(SameColor(handle.color, Color.white) && SameColor(handle.canvasRenderer.GetColor(), Color.white),
+            "focused slider retains a white handle and renderer tint over its orange rail");
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "feedback-slider.png")); yield return new WaitForEndOfFrame(); yield return null;
         RectTransform choice = page.Right.Content.Find("Setting_Types_choice") as RectTransform;
         page.Right.Reveal(choice); yield return null; yield return null;
         T17Button dropdown = choice.Find("Dropdown").GetComponent<T17Button>();

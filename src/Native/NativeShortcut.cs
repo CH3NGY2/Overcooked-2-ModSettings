@@ -3,16 +3,15 @@ using UnityEngine;
 
 namespace OC2ModSettings
 {
-    // Owned only by the BepInEx-selected service, independent of the current scene's menus.
+    // Readiness is latched once. Loading, profile reloads and dialogs cannot revoke it.
     internal sealed class NativeShortcut : IDisposable
     {
         private readonly ModSettingsPlugin plugin;
-        private readonly NativeEntry entry;
-        private RootMenu gameRoot;
-        private NativePage gamePage;
+        private GlobalSettingsHost host;
+        private NativePage page;
         private bool pending;
         private int handledFrame = -1;
-        internal NativeShortcut(ModSettingsPlugin owner, NativeEntry entrance) { plugin = owner; entry = entrance; }
+        internal NativeShortcut(ModSettingsPlugin owner) { plugin = owner; }
         internal void Tick(bool pressed)
         {
             NativePage open = ActivePage;
@@ -22,53 +21,36 @@ namespace OC2ModSettings
                 if (open != null) { pending = false; open.Hide(true, false); return; }
                 pending = !pending;
             }
-            if (open != null && LoadingScreenFlow.IsLoading) { open.Hide(false, false); return; }
-            if (!pending || LoadingScreenFlow.IsLoading || T17EventSystemsManager.Instance == null) return;
-            RootMenu owner = CurrentRoot();
-            if (owner == null || !owner.isActiveAndEnabled || owner.CurrentGamepadUser == null
-                || NativePageTemplate.Source == null) return;
-            T17EventSystem domain = T17EventSystemsManager.Instance.GetEventSystemForGamepadUser(owner.CurrentGamepadUser);
-            if (domain == null) return;
-            // In kitchens the event-system object sleeps until a menu opens, so its Update
-            // cannot prune a transition's already-released token. Retain every live owner.
-            domain.SuppressionController.UpdateSuppressors();
-            if (domain.IsDisabled() || T17DialogBoxManager.HasAnyOpenDialogs()) return;
             try
             {
-                FrontendRootMenu frontend = owner as FrontendRootMenu;
-                if (frontend != null) entry.OpenShortcut(frontend);
-                else
+                if (host == null)
                 {
-                    if (gameRoot != owner) { DisposeGamePage(); gameRoot = owner; }
-                    if (gamePage == null) gamePage = NativePage.Create(owner, plugin.Catalog);
-                    gamePage.Open(owner, domain.currentSelectedGameObject);
+                    FrontendRootMenu root = T17FrontendFlow.Instance == null ? null : T17FrontendFlow.Instance.m_Rootmenu;
+                    if (!NativeHooks.Ready(root)) return;
+                    NativePageTemplate.Capture(root);
+                    host = new GlobalSettingsHost(root.CurrentGamepadUser);
+                    page = NativePage.Create(host, plugin.Catalog);
                 }
-                pending = false;
+                if (pending) { Open(); pending = false; }
+                if (ActivePage != null) { page.MaintainInput(); host.Tick(); }
             }
-            catch (Exception error) { pending = false; DisposeGamePage(); plugin.Report("NativeShortcut.Open", error); }
+            catch (Exception error) { pending = false; plugin.Report("NativeShortcut", error); Dispose(); }
         }
-        internal NativePage ActivePage
+        internal void Open()
         {
-            get
-            {
-                if (gamePage != null && gamePage.gameObject.activeInHierarchy) return gamePage;
-                return entry.ActivePage;
-            }
+            if (page == null) { pending = true; return; }
+            page.Open();
         }
-        internal NativePage LobbyPage { get { return gameRoot is ThemeSelectRootMenu ? ActivePage : null; } }
-        private static RootMenu CurrentRoot()
+        internal NativePage ActivePage { get { return page != null && page.gameObject.activeInHierarchy ? page : null; } }
+        internal NativePage CachedPage { get { return page; } }
+        internal void Track(T17EventSystem domain) { if (ActivePage != null) page.Track(domain); }
+        internal void Track(PlayerControls player) { if (ActivePage != null) page.Track(player); }
+        public void Dispose()
         {
-            if (LobbyFlowController.Instance != null && LobbyFlowController.Instance.m_themeSelectMenu != null)
-                return LobbyFlowController.Instance.m_themeSelectMenu;
-            if (T17InGameFlow.Instance != null && T17InGameFlow.Instance.m_Rootmenu != null)
-                return T17InGameFlow.Instance.m_Rootmenu;
-            return T17FrontendFlow.Instance == null ? null : T17FrontendFlow.Instance.m_Rootmenu;
+            pending = false;
+            if (page != null) { page.Hide(false, false); UnityEngine.Object.Destroy(page.gameObject); }
+            page = null;
+            if (host != null) host.Dispose(); host = null;
         }
-        private void DisposeGamePage()
-        {
-            if (gamePage != null) { gamePage.Hide(false, false); UnityEngine.Object.Destroy(gamePage.gameObject); }
-            gamePage = null; gameRoot = null;
-        }
-        public void Dispose() { pending = false; DisposeGamePage(); }
     }
 }

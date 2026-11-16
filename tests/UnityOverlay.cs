@@ -8,6 +8,61 @@ using UnityEngine.UI;
 
 public sealed partial class ModSettingsUnityTests
 {
+    private IEnumerator VerifyPageDismiss()
+    {
+        NativePage page = Shortcut.CachedPage;
+        foreach (bool top in new bool[] { true, false })
+        {
+            Shortcut.Open(); yield return new WaitForSecondsRealtime(.35f);
+            RectTransform body = page.transform.Find("SettingsBody") as RectTransform;
+            Canvas canvas = page.GetComponentInParent<Canvas>();
+            PointerEventData inside = new PointerEventData(page.Domain) { button = PointerEventData.InputButton.Left,
+                position = RectTransformUtility.WorldToScreenPoint(null,
+                    body.TransformPoint(new Vector3(0, body.rect.yMin + body.rect.height * .15f, 0))) };
+            OverlayDismiss dismiss = canvas.GetComponent<OverlayDismiss>();
+            dismiss.OnPointerClick(inside);
+            Check(Shortcut.ActivePage == page, "clicking empty panel footer keeps global page open");
+            PointerEventData title = new PointerEventData(page.Domain) { button = PointerEventData.InputButton.Left,
+                position = RectTransformUtility.WorldToScreenPoint(null, body.Find("HeaderBacker").TransformPoint(Vector3.zero)) };
+            dismiss.OnPointerClick(title);
+            Check(Shortcut.ActivePage == page, "native title remains inside the clickable settings panel");
+            PointerEventData outside = new PointerEventData(page.Domain) { button = PointerEventData.InputButton.Left,
+                position = new Vector2(Screen.width * .8f, Screen.height * (top ? .95f : .05f)) };
+            List<RaycastResult> hits = new List<RaycastResult>(); page.Domain.RaycastAll(outside, hits);
+            List<string> trace = new List<string>(); foreach (RaycastResult hit in hits) trace.Add(hit.gameObject.name);
+            File.AppendAllText(Path.Combine(output, "page-dismiss.txt"), (top ? "top" : "bottom")
+                + " hits=" + string.Join(",", trace.ToArray()) + "\n");
+            Check(hits.Count > 0 && hits[0].module == canvas.GetComponent<GraphicRaycaster>()
+                && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == canvas.gameObject,
+                (top ? "top" : "bottom") + " outside panel is owned by the global shield");
+            if (top)
+            {
+                page.Overlay.Choose("Dismiss ownership", new string[] { "Choice" }, delegate(int ignored) { });
+                yield return null; yield return null;
+                hits.Clear(); page.Domain.RaycastAll(outside, hits);
+                Check(hits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject)
+                    == page.Overlay.Root.gameObject, "outside click belongs to the secondary shield while a dialog is open");
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, outside, ExecuteEvents.pointerClickHandler);
+                yield return null; yield return null;
+                Check(!page.Overlay.IsOpen && Shortcut.ActivePage == page,
+                    "one outside click closes only the secondary dialog without closing the page");
+                hits.Clear(); page.Domain.RaycastAll(outside, hits);
+            }
+            ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, outside, ExecuteEvents.pointerClickHandler);
+            yield return null; yield return null;
+            Check(Shortcut.ActivePage == null && !page.Domain.IsDisabled(),
+                (top ? "top" : "bottom") + " outside click closes the page and releases its input");
+        }
+        Shortcut.Open(); yield return new WaitForSecondsRealtime(.35f);
+        T17Button close = page.transform.Find("SettingsBody/CloseModSettings").GetComponent<T17Button>();
+        CheckRaycast(close, page.Domain, "header close button has a real reachable hit target");
+        NativeTextInput search = page.transform.Find("SettingsBody/Search").GetComponent<NativeTextInput>();
+        Check(search.navigation.selectOnRight == close && close.navigation.selectOnLeft == search,
+            "native horizontal navigation connects search and header close");
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "header-close.png")); yield return new WaitForEndOfFrame(); yield return null;
+        Submit(close, page); yield return null;
+        Check(Shortcut.ActivePage == null, "header close button closes the same global page");
+    }
     private IEnumerator VerifyOverlayDismiss(NativePage page)
     {
         NativeTextInput search = page.transform.Find("SettingsBody/Search").GetComponent<NativeTextInput>();

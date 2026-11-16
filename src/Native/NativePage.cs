@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using HarmonyLib;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -24,36 +23,40 @@ namespace OC2ModSettings
         private ModConfig active;
         private T17Text help;
         private NativeTextInput search;
+        private T17Button close;
+        private OverlayDismiss outsideDismiss;
         private SupportedLanguages language;
         private string query = string.Empty;
         private bool onRight, rebuilding, closing;
         private float nextRefresh;
         private int revision;
-        private Suppressor engagement;
-        private RootMenu root;
-        private GameObject ownedCanvas;
-        private GameObject invoker;
-        private CanvasGroup background;
-        private bool backgroundInteractable, backgroundRaycasts;
-        private bool ownedState, previousBlockKitchen;
+        private GlobalSettingsHost host;
+        private GamepadUser cachedUser;
+        private ILogicalButton cancelButton;
+        private bool inputDirty;
+        private bool ownedState;
         private int cancelHandledFrame = -2;
 
-        internal static NativePage Create(RootMenu owner, ConfigCatalog catalog)
+        internal static NativePage Create(GlobalSettingsHost host, ConfigCatalog catalog)
         {
             Transform source = NativePageTemplate.Source;
             if (source == null) throw new MissingMemberException("Native GameOptions frame unavailable.");
             T17Button sourceButton = source.Find("SettingsBody/ContentPC/Viewport/Content/ScreenAdjuster").GetComponent<T17Button>();
             T17Text sourceText = source.Find("SettingsBody/HeaderBacker/Header").GetComponent<T17Text>();
-            Transform host = NativePageTemplate.Host(owner);
-            GameObject go = UnityEngine.Object.Instantiate(source.gameObject, host, false);
+            GameObject go = UnityEngine.Object.Instantiate(source.gameObject, host.Root.transform, false);
             try
             {
                 go.name = "ModSettingsPage"; go.SetActive(false);
+                RectTransform frame = (RectTransform)go.transform;
+                frame.anchorMin = frame.anchorMax = new Vector2(.5f, .5f);
+                frame.sizeDelta = new Vector2(1920, 1080); frame.anchoredPosition = Vector2.zero;
+                frame.localScale = Vector3.one; frame.localRotation = Quaternion.identity;
                 NativeUi.Strip(go);
                 // Strip removed FrontendOptionsMenu before activation, including all native save/reset listeners.
                 NativePage page = go.AddComponent<NativePage>();
-                if (host.parent == null && host.name == "ModSettingsCanvas") page.ownedCanvas = host.gameObject;
-                page.root = owner; page.Catalog = catalog; page.ButtonTemplate = sourceButton; page.TextTemplate = sourceText;
+                page.host = host; page.m_CachedEventSystem = host.Domain; page.cachedUser = host.Domain.AssignedGamepadUser;
+                page.Catalog = catalog; page.ButtonTemplate = sourceButton; page.TextTemplate = sourceText;
+                page.RefreshInputBindings();
                 page.pinned = ModSettingsPlugin.Instance.Pins;
                 page.ScrollbarTemplate = source.Find("SettingsBody/ContentPC/T17Scrollbar").GetComponent<T17Scrollbar>();
                 Transform body = go.transform.Find("SettingsBody");
@@ -68,24 +71,18 @@ namespace OC2ModSettings
                 Canvas.ForceUpdateCanvases();
                 ResizeFrame(body as RectTransform);
                 page.Build(body);
+                page.outsideDismiss = host.Root.AddComponent<OverlayDismiss>();
                 NavigateOnUICancel cancel = go.AddComponent<NavigateOnUICancel>();
                 cancel.m_DoThisOnUICancel = new UnityEvent(); cancel.m_DoThisOnUICancel.AddListener(page.Cancel);
-                if (owner is FrontendRootMenu || owner is InGameRootMenu)
-                {
-                    page.OnShow = (BaseMenuBehaviourEvent)Delegate.CreateDelegate(typeof(BaseMenuBehaviourEvent), owner,
-                        AccessTools.Method(owner.GetType(), "OnMenuShow"));
-                    page.OnHide = (BaseMenuBehaviourEvent)Delegate.CreateDelegate(typeof(BaseMenuBehaviourEvent), owner,
-                        AccessTools.Method(owner.GetType(), "OnMenuHide"));
-                }
                 page.m_bSelectTopElementOnShow = false;
                 page.MenuName = Texts.Title;
                 page.DoSingleTimeInitialize();
+                PlayerInputLookup.OnRegenerateControls += page.MarkInputDirty;
                 return page;
             }
             catch
             {
                 UnityEngine.Object.Destroy(go);
-                if (host.parent == null && host.name == "ModSettingsCanvas") UnityEngine.Object.Destroy(host.gameObject);
                 throw;
             }
         }
@@ -98,44 +95,37 @@ namespace OC2ModSettings
             search = NativeTextInput.Create(this, body, "Search", query, Texts.Search,
                 delegate(string value) { Remember(); query = value; BuildSettings(true); });
             RectTransform searchRect = search.GetComponent<RectTransform>();
-            searchRect.anchorMin = new Vector2(.61f, .89f); searchRect.anchorMax = new Vector2(.97f, .89f);
+            searchRect.anchorMin = new Vector2(.61f, .89f); searchRect.anchorMax = new Vector2(.87f, .89f);
             searchRect.sizeDelta = new Vector2(0, 46); searchRect.anchoredPosition = Vector2.zero;
-            // Leave the native frame's lower-left notch clear; use the footer before Close.
-            help = NativeUi.Text(TextTemplate, NativeUi.Rect(body, "Explanation", new Vector2(.21f, .105f), new Vector2(.73f, .165f)), "Help", "", 18);
-            T17Button close = NativeUi.CloneButton(ButtonTemplate, body, "CloseModSettings", Texts.Close, delegate { Hide(true, false); }, this);
-            RectTransform rect = close.GetComponent<RectTransform>(); rect.anchorMin = new Vector2(.75f, .105f); rect.anchorMax = new Vector2(.965f, .16f);
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            // Leave the native frame's lower-left notch clear for the Description footer.
+            help = NativeUi.Text(TextTemplate, NativeUi.Rect(body, "Explanation", new Vector2(.21f, .105f), new Vector2(.965f, .165f)), "Help", "", 18);
+            close = NativeUi.CloneButton(ButtonTemplate, body, "CloseModSettings", Texts.Close, delegate { Hide(true, false); }, this);
+            RectTransform rect = close.GetComponent<RectTransform>(); rect.anchorMin = new Vector2(.885f, .89f); rect.anchorMax = new Vector2(.97f, .89f);
+            rect.sizeDelta = new Vector2(0, 46); rect.anchoredPosition = Vector2.zero; close.SetEventSystem(Domain);
             Overlay = new NativeOverlay(this, body);
         }
-        internal void Open(RootMenu owner, GameObject source)
+        internal void Open()
         {
-            if (gameObject.activeSelf) return;
-            root = owner; invoker = source; closing = false;
+            if (ownedState) return;
+            closing = false;
             ownedState = true;
-            Transform world = owner.transform.Find("WorldSpaceCanvas");
-            if (world != null)
+            m_CurrentGamepadUser = cachedUser;
+            try
             {
-                background = world.GetComponent<CanvasGroup>();
-                if (background == null) background = world.gameObject.AddComponent<CanvasGroup>();
-                backgroundInteractable = background.interactable; backgroundRaycasts = background.blocksRaycasts;
-                background.interactable = false; background.blocksRaycasts = false;
+                RefreshInputBindings();
+                outsideDismiss.Initialize(transform.Find("SettingsBody") as RectTransform, Domain,
+                    delegate { Hide(true, false); }, delegate { return !Overlay.IsOpen; }, ContainsPanel);
+                AcquireGameplayInput(); host.Show(); gameObject.SetActive(true);
+                Left.Bar.SetEventSystem(Domain); Right.Bar.SetEventSystem(Domain);
+                foreach (T17Button button in GetComponentsInChildren<T17Button>(true)) button.SetEventSystem(Domain);
+                RefreshContent(); KeyboardFeedback();
             }
-            GamepadEngagementManager manager = GameUtils.RequestManager<GamepadEngagementManager>();
-            if (manager != null) engagement = manager.Suppressor.AddSuppressor(this);
-            if (T17FrontendFlow.Instance != null)
-            { previousBlockKitchen = T17FrontendFlow.Instance.BlockFocusKitchen; T17FrontendFlow.Instance.BlockFocusKitchen = true; }
-            InviteMonitor.InviteAccepted += Invited;
-            Show(owner.CurrentGamepadUser, owner, null, false);
-            AcquireGameplayInput();
-            Left.Bar.SetEventSystem(Domain); Right.Bar.SetEventSystem(Domain);
-            foreach (T17Button button in GetComponentsInChildren<T17Button>(true)) button.SetEventSystem(Domain);
-            RefreshContent();
-            KeyboardFeedback();
+            catch { ReleaseOwnedState(); gameObject.SetActive(false); host.Hide(); m_CurrentGamepadUser = null; throw; }
         }
-        private void Invited() { Hide(false, false); }
         internal void Cancel()
         {
             if (Time.frameCount <= cancelHandledFrame + 1) return;
+            cancelHandledFrame = Time.frameCount;
             if (Overlay.IsOpen) { Overlay.Close(); return; }
             if (search != null && search.HasPending) { search.Cancel(); return; }
             foreach (EditorRow editor in editors) if (editor.CancelPending()) return;
@@ -149,23 +139,23 @@ namespace OC2ModSettings
             closing = true;
             Remember(); CancelEdits();
             ReleaseOwnedState();
-            T17EventSystem domain = Domain;
-            bool hidden = base.Hide(restoreInvokerState, isTabSwitch);
-            if (restoreInvokerState && domain != null && invoker != null) domain.SetSelectedGameObject(invoker);
-            closing = false; return hidden;
+            Domain.ForceDeselectSelectionObject();
+            gameObject.SetActive(false); host.Hide(); m_CurrentGamepadUser = null;
+            closing = false; return true;
         }
         protected override void OnDestroy()
         {
+            PlayerInputLookup.OnRegenerateControls -= MarkInputDirty;
             ReleaseOwnedState(); DisposeEditors();
-            if (ownedCanvas != null) UnityEngine.Object.Destroy(ownedCanvas);
+            if (host != null) host.Hide();
             base.OnDestroy();
         }
         private void OnDisable()
         {
             if (!ownedState || closing) return;
-            // Native Hide only detaches from the stack for activeSelf or an explicit tab switch.
             closing = true; Remember(); ReleaseOwnedState();
-            base.Hide(false, true); closing = false;
+            if (Domain != null) Domain.ForceDeselectSelectionObject();
+            m_CurrentGamepadUser = null; host.Hide(); closing = false;
         }
         private void ReleaseOwnedState()
         {
@@ -176,16 +166,16 @@ namespace OC2ModSettings
             if (litRow != null) litRow.Paint(false);
             if (litControl != null) litControl.Paint(false);
             litRow = null; litControl = null;
-            CancelEdits(); InviteMonitor.InviteAccepted -= Invited; RestoreBackground();
+            CancelEdits();
             ReleaseGameplayInput();
-            if (engagement != null) { engagement.Release(); engagement = null; }
-            if (T17FrontendFlow.Instance != null) T17FrontendFlow.Instance.BlockFocusKitchen = previousBlockKitchen;
         }
-        private void RestoreBackground()
-        { if (background != null) { background.interactable = backgroundInteractable; background.blocksRaycasts = backgroundRaycasts; background = null; } }
         protected override void Update()
         {
             base.Update();
+            if (inputDirty) RefreshInputBindings();
+            bool keyboardCancel = Input.GetKeyUp(KeyCode.Escape);
+            bool mappedCancel = cancelButton != null && cancelButton.JustReleased();
+            if (ownedState && !Domain.IsDisabled() && (keyboardCancel || mappedCancel)) Cancel();
             if (!gameObject.activeInHierarchy || rebuilding || Time.realtimeSinceStartup < nextRefresh) return;
             nextRefresh = Time.realtimeSinceStartup + .2f;
             foreach (EditorRow editor in editors) editor.RefreshActions();
@@ -200,6 +190,13 @@ namespace OC2ModSettings
                 if (revision != Catalog.Revision || !SameShape(mods, snapshot)) Reload(snapshot);
                 else foreach (EditorRow editor in editors) editor.Refresh();
             }
+        }
+        private void MarkInputDirty() { inputDirty = true; }
+        private void RefreshInputBindings()
+        {
+            Domain.ResetInputModule();
+            cancelButton = PlayerInputLookup.GetUIButton(PlayerInputLookup.LogicalButtonID.UICancel);
+            inputDirty = false;
         }
         private static bool SameShape(List<ModConfig> a, List<ModConfig> b)
         {

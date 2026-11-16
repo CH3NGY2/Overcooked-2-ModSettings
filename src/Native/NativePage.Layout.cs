@@ -175,7 +175,7 @@ namespace OC2ModSettings
             NativeUi.ClearChildren(Right.Content);
             ShowHelp(null);
             float width = Mathf.Max(300, Right.Viewport.rect.width), y = 0;
-            search.SetValue(query); rightControls.Add(search);
+            search.SetValue(query); rightControls.Add(search); rightControls.Add(close);
             T17Button advanced = ActionButton(Texts.Advanced + (PageMemory.Advanced ? " ✓" : ""), 0, y, width * .45f,
                 delegate { PageMemory.Advanced = !PageMemory.Advanced; BuildSettings(true); });
             T17Button defaults = ActionButton(Texts.Defaults, width * .46f, y, width * .31f,
@@ -196,7 +196,7 @@ namespace OC2ModSettings
                         NativeUi.Box(header, 4, y, width - 8, 40);
                         NativeUi.Backer(header, new Color(.12f, .29f, .40f, .23f)).raycastTarget = false;
                         T17Text label = NativeUi.Text(TextTemplate, header, "Label", category, 24);
-                        label.alignment = TextAnchor.MiddleCenter; label.color = new Color(.09f, .19f, .25f);
+                        label.alignment = TextAnchor.MiddleCenter; label.color = Color.white;
                         label.resizeTextForBestFit = true; label.resizeTextMinSize = 18; label.resizeTextMaxSize = 24;
                         RectTransform divider = NativeUi.Rect(header, "Divider", Vector2.zero, new Vector2(1, 0));
                         divider.sizeDelta = new Vector2(0, 2);
@@ -283,7 +283,7 @@ namespace OC2ModSettings
                 n.selectOnLeft = current; control.navigation = n;
                 RowFocus focus = control.GetComponent<RowFocus>();
                 if (focus == null) focus = control.gameObject.AddComponent<RowFocus>();
-                focus.Column = control == search ? null : Right; if (focus.Row == null) focus.Row = control.GetComponent<RectTransform>();
+                focus.Column = control == search || control == close ? null : Right; if (focus.Row == null) focus.Row = control.GetComponent<RectTransform>();
                 focus.Selected = delegate
                 {
                     onRight = true;
@@ -291,6 +291,10 @@ namespace OC2ModSettings
                     RefreshFeedback();
                 };
             }
+            Navigation searchNav = search.navigation; searchNav.selectOnRight = close;
+            searchNav.selectOnDown = rightControls.Count > 2 ? rightControls[2] : null; search.navigation = searchNav;
+            Navigation closeNav = close.navigation; closeNav.selectOnLeft = search; closeNav.selectOnUp = null;
+            closeNav.selectOnDown = searchNav.selectOnDown; close.navigation = closeNav;
             foreach (EditorRow row in editors)
                 for (int i = 0; i < row.Controls.Count; i++)
                 {

@@ -21,5 +21,8 @@
   <ItemGroup><Compile Include="UnityResponsiveRows.cs" /></ItemGroup>
   <ItemGroup><Compile Include="UnityColorPicker.cs" /><Compile Include="UnityActions.cs" /></ItemGroup>
   <ItemGroup><Compile Include="UnityFeedback.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="UnityGlobalOverlay.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="UnityFonts.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="UnityClipping.cs" /></ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

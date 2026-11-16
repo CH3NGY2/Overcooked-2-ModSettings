@@ -66,7 +66,7 @@ public sealed partial class ModSettingsUnityTests
             yield return null;
             double frame = clock.Elapsed.TotalMilliseconds;
             double maximumFrame = frame, previousFrame = frame;
-            page = root.GetComponentInChildren<NativePage>(true);
+            page = Shortcut.CachedPage;
             while (page != null && !page.ContentReady && clock.Elapsed.TotalMilliseconds < 3000)
             {
                 yield return null;
@@ -78,7 +78,7 @@ public sealed partial class ModSettingsUnityTests
             File.AppendAllText(Path.Combine(output, "opening-performance.txt"), "  readyMs=" + ready.ToString("F3", CultureInfo.InvariantCulture)
                 + " maxObservedFrameMs=" + maximumFrame.ToString("F3", CultureInfo.InvariantCulture) + Environment.NewLine);
             yield return null; yield return null;
-            page = root.GetComponentInChildren<NativePage>(true);
+            page = Shortcut.CachedPage;
             Check(page != null && page.gameObject.activeInHierarchy, "performance sample opens real native page " + sample);
             Check(page.ContentReady, "performance sample completes initial content build " + sample);
             Transform mod = page.Left.Content.Find("Mod_fixture.00"), editor = page.Right.Content.Find("Setting_Types_boolean");
@@ -151,13 +151,18 @@ public sealed partial class ModSettingsUnityTests
         Submit(entrance, page); yield return null; yield return null; yield return null;
         Check(page.Right.Content.Find("Setting_Opening_AddedWhileHidden") == null, "reopen removes entries deleted while hidden");
         page.Hide(true, false);
+        int cachedId = page.GetInstanceID(), cachedDomain = page.Domain.GetInstanceID();
         NativeEntry entryPoint = (NativeEntry)AccessTools.Field(typeof(ModSettingsPlugin), "entry").GetValue(ModSettingsPlugin.Instance);
         entryPoint.Dispose(); yield return null; yield return null;
         entryPoint.Refresh(tab.GetComponent<FrontendMenuBehaviour>(), root.CurrentGamepadUser); yield return null;
         entrance = tab.Find("ModSettingsEntry").GetComponent<T17Button>();
         ExecuteEvents.Execute(entrance.gameObject, new BaseEventData(root.CachedEventSystem), ExecuteEvents.submitHandler);
-        page = root.GetComponentInChildren<NativePage>(true);
-        Check(!page.ContentReady, "new frontend page defers initial editor creation");
+        page = Shortcut.CachedPage;
+        Check(page.ContentReady && page.GetInstanceID() == cachedId && page.Domain.GetInstanceID() == cachedDomain,
+            "replacing scene entry retains completed global page and domain");
+        page.Hide(true, false); Shortcut.Dispose(); yield return null; yield return null;
+        Shortcut.Tick(false); page = Shortcut.CachedPage; Shortcut.Open();
+        Check(!page.ContentReady, "new global page defers initial editor creation");
         page.Hide(true, false); yield return null; yield return null;
         Check(!page.gameObject.activeSelf && !page.ContentReady, "closing during first load cancels pending construction");
         Submit(entrance, page);

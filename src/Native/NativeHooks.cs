@@ -15,6 +15,12 @@ namespace OC2ModSettings
             if (show == null || load == null) throw new MissingMethodException("Native menu/profile hooks unavailable.");
             harmony.Patch(show, null, new HarmonyMethod(typeof(NativeHooks), "Shown"));
             harmony.Patch(load, null, new HarmonyMethod(typeof(NativeHooks), "Loaded"));
+            harmony.Patch(AccessTools.Method(typeof(T17EventSystemsManager), "RegisterEventSystem"),
+                null, new HarmonyMethod(typeof(NativeHooks), "DomainCreated"));
+            harmony.Patch(AccessTools.Method(typeof(T17EventSystem), "ResetSystem"),
+                null, new HarmonyMethod(typeof(NativeHooks), "DomainReset"));
+            harmony.Patch(AccessTools.Method(typeof(PlayerControls), "OnEnable"),
+                null, new HarmonyMethod(typeof(NativeHooks), "PlayerEnabled"));
             harmony.Patch(AccessTools.Method(typeof(InGameRootMenu), "DoNavigateOnUICancel"),
                 new HarmonyMethod(typeof(NativeHooks), "GameCancel"));
             harmony.Patch(AccessTools.Method(typeof(ClientLobbyFlowController), "ShowLeaveDialog"),
@@ -26,24 +32,34 @@ namespace OC2ModSettings
         {
             try
             {
-                NativePage page = ModSettingsPlugin.Instance == null ? null : ModSettingsPlugin.Instance.LobbyPage;
+                NativePage page = ModSettingsPlugin.Instance == null ? null : ModSettingsPlugin.Instance.ActivePage;
                 if (page == null) return true;
                 page.Cancel(); return false;
             }
             catch (Exception error) { ModSettingsPlugin.Instance.Report("ClientLobbyFlowController.ShowLeaveDialog Prefix", error); return false; }
         }
         private static bool LobbyTeam()
-        { return ModSettingsPlugin.Instance == null || ModSettingsPlugin.Instance.LobbyPage == null; }
+        { return ModSettingsPlugin.Instance == null || ModSettingsPlugin.Instance.ActivePage == null; }
         private static bool GameCancel(InGameRootMenu __instance)
         {
             try
             {
-                NativePage page = __instance.GetCurrentOpenMenu() as NativePage;
+                NativePage page = ModSettingsPlugin.Instance == null ? null : ModSettingsPlugin.Instance.ActivePage;
                 if (page == null) return true;
                 page.Cancel(); return false;
             }
             catch (Exception error) { ModSettingsPlugin.Instance.Report("InGameRootMenu.DoNavigateOnUICancel Prefix", error); return false; }
         }
+        private static void DomainCreated(T17EventSystem eventSystem)
+        { if (ModSettingsPlugin.Instance != null) ModSettingsPlugin.Instance.Track(eventSystem); }
+        private static void DomainReset(T17EventSystem __instance)
+        {
+            if (ModSettingsPlugin.Instance == null) return;
+            ModSettingsPlugin.Instance.Track(__instance);
+            if (ModSettingsPlugin.Instance.ActivePage != null) ModSettingsPlugin.Instance.ActivePage.MaintainInput();
+        }
+        private static void PlayerEnabled(PlayerControls __instance)
+        { if (ModSettingsPlugin.Instance != null) ModSettingsPlugin.Instance.Track(__instance); }
         private static void Shown(FrontendMenuBehaviour __instance, GamepadUser __0)
         {
             try { if (ModSettingsPlugin.Instance != null) ModSettingsPlugin.Instance.FrontendShown(__instance, __0); }

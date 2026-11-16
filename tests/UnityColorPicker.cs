@@ -54,6 +54,10 @@ public sealed partial class ModSettingsUnityTests
         Color external = before; external.b = .24f; fixture["Types", "color"].BoxedValue = external;
         string visible = picker.Hex.Value;
         yield return new WaitForSecondsRealtime(.35f);
+        File.AppendAllText(Path.Combine(output, "color-preview-probe.txt"), "expected=" + visible
+            + " modal=" + picker.Hex.Value + " row=" + row.Find("Hex").GetComponent<NativeTextInput>().Value
+            + " huePending=" + picker.Hue.Pending + " planePending=" + picker.Plane.Pending
+            + " selected=" + page.Domain.currentSelectedGameObject + Environment.NewLine);
         Check(picker.Hex.Value == visible && row.Find("Hex").GetComponent<NativeTextInput>().Value == visible,
             "external config notifications preserve held color preview in both surfaces");
         picker.Hue.Cancel();
@@ -121,7 +125,7 @@ public sealed partial class ModSettingsUnityTests
         Check(!page.Overlay.IsOpen && !picker.Hex.IsEditing && ActualColor.Equals(before), "external disable releases picker, draft and native input");
         Check(modalIme == IMECompositionMode.On && !originalDomain.IsDisabled(), "disabled color modal releases input ownership");
         FrontendRootMenu root = T17FrontendFlow.Instance.m_Rootmenu;
-        page.Open(root, root.transform.Find("WorldSpaceCanvas/Safezone_Rootmenu/RootTab/CustomizationOptions/ModSettingsEntry").gameObject);
+        page.Open();
         yield return new WaitForSecondsRealtime(.35f);
         Check(page.gameObject.activeInHierarchy && !page.Overlay.IsOpen, "page reopens after external color-modal disable");
         page.Right.Content.anchoredPosition = Vector2.zero;

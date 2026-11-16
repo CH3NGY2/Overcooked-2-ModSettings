@@ -50,13 +50,9 @@ namespace OC2ModSettings
         private void BuildSettings(bool focusRight)
         {
             rebuilding = true; CancelEdits(); DisposeEditors(); rightControls.Clear(); NativeUi.ClearChildren(Right.Content);
-            NativeUi.Label(heading.transform, active == null ? Texts.Title : active.Name);
-            NativeUi.Label(help.transform, active == null ? Texts.Hint : (active.Description ?? "") + "  " + Texts.Hint);
+            ShowHelp(active == null ? null : active.Description);
             float width = Mathf.Max(300, Right.Viewport.rect.width), y = 0;
-            search = NativeTextInput.Create(this, Right.Content, "Search", query, Texts.Search,
-                delegate(string text) { query = text; BuildSettings(true); });
-            NativeUi.Box(search.GetComponent<RectTransform>(), 4, y, width - 8, 42); y += 48;
-            rightControls.Add(search);
+            search.SetValue(query); rightControls.Add(search);
             T17Button advanced = ActionButton(Texts.Advanced + (PageMemory.Advanced ? " ✓" : ""), 0, y, width * .45f,
                 delegate { PageMemory.Advanced = !PageMemory.Advanced; BuildSettings(true); });
             T17Button defaults = ActionButton(Texts.Defaults, width * .46f, y, width * .31f,
@@ -72,11 +68,20 @@ namespace OC2ModSettings
                     if (category != row.Metadata.Category)
                     {
                         category = row.Metadata.Category;
+                        if (editors.Count > 0) y += 18;
                         RectTransform header = NativeUi.Rect(Right.Content, "Category", Vector2.zero, Vector2.one);
-                        NativeUi.Box(header, 4, y, width - 8, 32); NativeUi.Text(TextTemplate, header, "Label", category, 22); y += 36;
+                        NativeUi.Box(header, 4, y, width - 8, 40);
+                        NativeUi.Backer(header, new Color(.12f, .29f, .40f, .23f)).raycastTarget = false;
+                        T17Text label = NativeUi.Text(TextTemplate, header, "Label", category, 24);
+                        label.alignment = TextAnchor.MiddleCenter; label.color = new Color(.09f, .19f, .25f);
+                        label.resizeTextForBestFit = true; label.resizeTextMinSize = 18; label.resizeTextMaxSize = 24;
+                        RectTransform divider = NativeUi.Rect(header, "Divider", Vector2.zero, new Vector2(1, 0));
+                        divider.sizeDelta = new Vector2(0, 2);
+                        NativeUi.Backer(divider, new Color(1, 1, 1, .38f)).raycastTarget = false;
+                        y += 48;
                     }
-                    EditorRow editor = EditorRow.Create(this, row, width - 8);
-                    NativeUi.Box(editor.Root, 4, y, width - 8, editor.Height); y += editor.Height + 8;
+                    EditorRow editor = EditorRow.Create(this, row, width - 32);
+                    NativeUi.Box(editor.Root, 16, y, width - 32, editor.Height); y += editor.Height + 4;
                     editors.Add(editor); rightControls.AddRange(editor.Controls);
                 }
             if (editors.Count == 0)
@@ -112,7 +117,20 @@ namespace OC2ModSettings
                     if (!result.Success) { ShowError(row.Metadata.Name + ": " + result.Error); return; }
                 }
                 foreach (EditorRow editor in editors) editor.Refresh();
+                ClearError();
             });
+        }
+        private void ShowHelp(string description)
+        {
+            NativeUi.Label(help.transform, string.IsNullOrEmpty(description) ? Texts.Hint : description + "  " + Texts.Hint);
+            help.color = Color.white;
+        }
+        internal void ClearError()
+        {
+            GameObject selected = Domain == null ? null : Domain.currentSelectedGameObject;
+            foreach (EditorRow row in editors)
+                if (row.Owns(selected)) { ShowHelp(row.Row.Metadata.Description); return; }
+            ShowHelp(active == null ? null : active.Description);
         }
         internal void ShowError(string error) { NativeUi.Label(help.transform, error); help.color = new Color(.7f, .08f, .05f); }
         private void UpdateSelectionMarker()
@@ -148,14 +166,15 @@ namespace OC2ModSettings
                 n.selectOnLeft = current; control.navigation = n;
                 RowFocus focus = control.GetComponent<RowFocus>();
                 if (focus == null) focus = control.gameObject.AddComponent<RowFocus>();
-                focus.Column = Right; if (focus.Row == null) focus.Row = control.GetComponent<RectTransform>();
+                focus.Column = control == search ? null : Right; if (focus.Row == null) focus.Row = control.GetComponent<RectTransform>();
                 RowFocus captured = focus;
                 focus.Selected = delegate
                 {
                     onRight = true;
                     RefreshPins();
                     foreach (EditorRow row in editors)
-                        if (row.Root == captured.Row) { NativeUi.Label(help.transform, row.Row.Metadata.Description ?? ""); help.color = Color.white; return; }
+                        if (row.Root == captured.Row) { ShowHelp(row.Row.Metadata.Description); return; }
+                    ShowHelp(active == null ? null : active.Description);
                 };
             }
             foreach (EditorRow row in editors)

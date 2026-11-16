@@ -48,29 +48,33 @@ namespace OC2ModSettings
             for (int i = 0; i < names.Length; i++)
             {
                 int index = i;
-                NativeTextInput input = NativeTextInput.Create(page, Root, names[i], "", names[i], delegate(string raw)
+                NativeTextInput input = NativeTextInput.Create(page, Root, names[i], "", names[i], null);
+                input.Changed = delegate(string raw)
                 {
                     float value;
                     if (!float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value) || float.IsInfinity(value) || float.IsNaN(value))
-                    { page.ShowError(Texts.Pick("请输入有限数值", "Enter a finite number")); return; }
+                    { page.ShowError(Texts.Pick("请输入有限数值", "Enter a finite number")); return false; }
+                    CancelColorPreviews();
                     float[] current = ComponentEditor.Read(Row.Entry.BoxedValue); current[index] = value;
-                    Commit(ComponentEditor.Create(type, current));
-                });
+                    Commit(ComponentEditor.Create(type, current)); return true;
+                };
                 RectTransform rect = input.GetComponent<RectTransform>();
                 rect.anchorMin = new Vector2(i * .8f / names.Length, .12f); rect.anchorMax = new Vector2((i + 1) * .8f / names.Length, .60f);
                 rect.offsetMin = new Vector2(3, 2); rect.offsetMax = new Vector2(-3, -2);
                 components.Add(input); Controls.Add(input);
+                if (type == typeof(Color)) BuildColorSlider(index, names[i]);
             }
             if (type == typeof(Color))
             {
                 Height = 170;
-                hex = NativeTextInput.Create(page, Root, "Hex", "", "#RRGGBBAA", delegate(string raw)
+                hex = NativeTextInput.Create(page, Root, "Hex", "", "#RRGGBBAA", null);
+                hex.Changed = delegate(string raw)
                 {
                     Color value;
                     if (!ColorUtility.TryParseHtmlString(raw.StartsWith("#") ? raw : "#" + raw, out value))
-                    { page.ShowError(Texts.Pick("颜色格式无效", "Invalid hex color")); return; }
-                    Commit(value);
-                });
+                    { page.ShowError(Texts.Pick("颜色格式无效", "Invalid hex color")); return false; }
+                    CancelColorPreviews(); Commit(value); return true;
+                };
                 RectTransform h = hex.GetComponent<RectTransform>(); h.anchorMin = new Vector2(.02f, .01f); h.anchorMax = new Vector2(.66f, .19f);
                 h.offsetMin = h.offsetMax = Vector2.zero; Controls.Add(hex);
                 RectTransform swatch = NativeUi.Rect(Root, "ColorPreview", new Vector2(.69f, .01f), new Vector2(.79f, .19f));
@@ -80,10 +84,12 @@ namespace OC2ModSettings
         private void RefreshComponents(object value)
         {
             if (components.Count == 0) return;
+            if (colorDraft.HasValue) value = colorDraft.Value;
             float[] values = ComponentEditor.Read(value);
-            for (int i = 0; i < values.Length; i++) if (!components[i].HasPending) components[i].SetValue(values[i].ToString("R", CultureInfo.InvariantCulture));
-            if (hex != null && !hex.HasPending) hex.SetValue("#" + ColorUtility.ToHtmlStringRGBA((Color)value));
+            for (int i = 0; i < values.Length; i++) components[i].SetValue(values[i].ToString("R", CultureInfo.InvariantCulture));
+            if (hex != null) hex.SetValue("#" + ColorUtility.ToHtmlStringRGBA((Color)value));
             if (colorPreview != null) colorPreview.color = (Color)value;
+            RefreshColorSliders(value);
         }
     }
 }

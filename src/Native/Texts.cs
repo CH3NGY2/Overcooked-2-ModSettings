@@ -15,11 +15,19 @@ namespace OC2ModSettings
         internal static string Confirm { get { return Pick("确认", "Confirm"); } }
         internal static string Cancel { get { return Pick("取消", "Cancel"); } }
         internal static string Clear { get { return Pick("清空", "Clear"); } }
+        internal static string Rebind { get { return Pick("改建", "Rebind"); } }
+        internal static string PressKey { get { return Pick("请按键", "Press a key"); } }
         internal static string Close { get { return Pick("关闭", "Close"); } }
         internal static string Refresh { get { return Pick("刷新", "Refresh"); } }
+        internal static string Boolean(bool enabled)
+        {
+            string value;
+            return Localization.Get(enabled ? "OptionValue.On" : "OptionValue.Off", out value)
+                ? value : (enabled ? "ON" : "OFF");
+        }
         internal static string ReadOnly { get { return Pick("只读：此类型没有可靠的文本转换器。", "Read-only: no reliable text converter for this type."); } }
         internal static string Locked { get { return Pick("只读：由 MOD 声明。", "Read-only: declared by the MOD."); } }
         internal static string Capture { get { return Pick("按下按键或组合键；Esc 取消", "Press a key or shortcut; Esc cancels"); } }
-        internal static string Hint { get { return Pick("修改在确认后保存到各 MOD 自己的配置；返回可取消编辑。", "Confirmed edits save to each MOD's own config. Back cancels pending edits."); } }
+        internal static string Hint { get { return Pick("有效输入和开关立即保存；滑条松手保存。返回取消未保存预览。", "Valid input and toggles save immediately; sliders save on release. Back cancels unsaved previews."); } }
     }
 }

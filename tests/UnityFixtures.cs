@@ -54,7 +54,7 @@ public sealed partial class ModSettingsUnityTests
         Check(File.Exists(fixture.ConfigFilePath) && !fixture.SaveOnConfigSet, "explicit save preserves autosave false");
         fixture["Types", "boolean"].BoxedValue = false;
         yield return new WaitForSecondsRealtime(.3f);
-        Check(toggle.GetComponentInChildren<T17Text>().text.Contains("false") || toggle.GetComponentInChildren<T17Text>().text.Contains("False"), "external change refreshes without reverse write");
+        Check(toggle.GetComponentInChildren<T17Text>().text == Texts.Boolean(false), "external change refreshes localized OFF without reverse write");
         Transform exactRow = page.Right.Content.Find("Setting_Types_decimal");
         NativeTextInput exact = exactRow.GetComponentInChildren<NativeTextInput>();
         Check(exact.Value == decimal.MaxValue.ToString(), "decimal retains full exact digits in UI");

@@ -15,6 +15,34 @@ namespace OC2ModSettings
             if (show == null || load == null) throw new MissingMethodException("Native menu/profile hooks unavailable.");
             harmony.Patch(show, null, new HarmonyMethod(typeof(NativeHooks), "Shown"));
             harmony.Patch(load, null, new HarmonyMethod(typeof(NativeHooks), "Loaded"));
+            harmony.Patch(AccessTools.Method(typeof(InGameRootMenu), "DoNavigateOnUICancel"),
+                new HarmonyMethod(typeof(NativeHooks), "GameCancel"));
+            harmony.Patch(AccessTools.Method(typeof(ClientLobbyFlowController), "ShowLeaveDialog"),
+                new HarmonyMethod(typeof(NativeHooks), "LobbyCancel"));
+            harmony.Patch(AccessTools.Method(typeof(ClientLobbyFlowController), "ChangeTeam", new Type[] { typeof(Team17.Online.User) }),
+                new HarmonyMethod(typeof(NativeHooks), "LobbyTeam"));
+        }
+        private static bool LobbyCancel()
+        {
+            try
+            {
+                NativePage page = ModSettingsPlugin.Instance == null ? null : ModSettingsPlugin.Instance.LobbyPage;
+                if (page == null) return true;
+                page.Cancel(); return false;
+            }
+            catch (Exception error) { ModSettingsPlugin.Instance.Report("ClientLobbyFlowController.ShowLeaveDialog Prefix", error); return false; }
+        }
+        private static bool LobbyTeam()
+        { return ModSettingsPlugin.Instance == null || ModSettingsPlugin.Instance.LobbyPage == null; }
+        private static bool GameCancel(InGameRootMenu __instance)
+        {
+            try
+            {
+                NativePage page = __instance.GetCurrentOpenMenu() as NativePage;
+                if (page == null) return true;
+                page.Cancel(); return false;
+            }
+            catch (Exception error) { ModSettingsPlugin.Instance.Report("InGameRootMenu.DoNavigateOnUICancel Prefix", error); return false; }
         }
         private static void Shown(FrontendMenuBehaviour __instance, GamepadUser __0)
         {

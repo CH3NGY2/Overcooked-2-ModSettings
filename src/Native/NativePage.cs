@@ -13,7 +13,7 @@ namespace OC2ModSettings
         internal ConfigCatalog Catalog;
         internal T17Button ButtonTemplate;
         internal T17Text TextTemplate;
-        private T17Scrollbar scrollbarTemplate;
+        internal T17Scrollbar ScrollbarTemplate;
         internal ScrollColumn Left, Right;
         internal NativeOverlay Overlay;
         internal T17EventSystem Domain { get { return CachedEventSystem; } }
@@ -22,65 +22,84 @@ namespace OC2ModSettings
         private readonly List<EditorRow> editors = new List<EditorRow>();
         private readonly List<Selectable> rightControls = new List<Selectable>();
         private ModConfig active;
-        private T17Text heading, help;
+        private T17Text help;
         private NativeTextInput search;
+        private SupportedLanguages language;
         private string query = string.Empty;
         private bool onRight, rebuilding, closing;
         private float nextRefresh;
         private int revision;
         private Suppressor engagement;
-        private FrontendRootMenu root;
+        private RootMenu root;
+        private GameObject ownedCanvas;
         private GameObject invoker;
         private CanvasGroup background;
         private bool backgroundInteractable, backgroundRaycasts;
         private bool ownedState, previousBlockKitchen;
         private int cancelHandledFrame = -2;
 
-        internal static NativePage Create(FrontendRootMenu owner, ConfigCatalog catalog)
+        internal static NativePage Create(RootMenu owner, ConfigCatalog catalog)
         {
-            Transform source = owner.transform.Find("FixedAspectRootCanvas/ScreenSpaceCanvas/GameOptions");
+            Transform source = NativePageTemplate.Source;
             if (source == null) throw new MissingMemberException("Native GameOptions frame unavailable.");
             T17Button sourceButton = source.Find("SettingsBody/ContentPC/Viewport/Content/ScreenAdjuster").GetComponent<T17Button>();
             T17Text sourceText = source.Find("SettingsBody/HeaderBacker/Header").GetComponent<T17Text>();
-            GameObject go = UnityEngine.Object.Instantiate(source.gameObject, source.parent, false);
-            go.name = "ModSettingsPage"; go.SetActive(false);
-            NativeUi.Strip(go);
-            // Strip removed FrontendOptionsMenu before activation, including all native save/reset listeners.
-            NativePage page = go.AddComponent<NativePage>();
-            page.root = owner; page.Catalog = catalog; page.ButtonTemplate = sourceButton; page.TextTemplate = sourceText;
-            page.pinned = ModSettingsPlugin.Instance.Pins;
-            page.scrollbarTemplate = source.Find("SettingsBody/ContentPC/T17Scrollbar").GetComponent<T17Scrollbar>();
-            Transform body = go.transform.Find("SettingsBody");
-            foreach (string path in new string[] { "ContentPC", "ContentConsole", "Cancel", "Confirm", "SafeAreaAdjuster" })
-            { Transform child = body.Find(path); if (child != null) UnityEngine.Object.DestroyImmediate(child.gameObject); }
-            // Decorations remain native; text outside the new body must not show the game's build number.
-            foreach (T17Text text in go.GetComponentsInChildren<T17Text>(true))
-                if (text != body.Find("HeaderBacker/Header").GetComponent<T17Text>()) text.gameObject.SetActive(false);
-            NativeUi.Label(body.Find("HeaderBacker/Header"), Texts.Title);
-            RectTransform title = body.Find("HeaderBacker/Header") as RectTransform;
-            title.anchoredPosition = new Vector2(0, title.anchoredPosition.y);
-            ResizeFrame(body as RectTransform);
-            page.Build(body);
-            NavigateOnUICancel cancel = go.AddComponent<NavigateOnUICancel>();
-            cancel.m_DoThisOnUICancel = new UnityEvent(); cancel.m_DoThisOnUICancel.AddListener(page.Cancel);
-            page.OnShow = (BaseMenuBehaviourEvent)Delegate.CreateDelegate(typeof(BaseMenuBehaviourEvent), owner,
-                AccessTools.Method(typeof(FrontendRootMenu), "OnMenuShow"));
-            page.OnHide = (BaseMenuBehaviourEvent)Delegate.CreateDelegate(typeof(BaseMenuBehaviourEvent), owner,
-                AccessTools.Method(typeof(FrontendRootMenu), "OnMenuHide"));
-            page.m_bSelectTopElementOnShow = false;
-            page.MenuName = Texts.Title;
-            page.DoSingleTimeInitialize();
-            return page;
+            Transform host = NativePageTemplate.Host(owner);
+            GameObject go = UnityEngine.Object.Instantiate(source.gameObject, host, false);
+            try
+            {
+                go.name = "ModSettingsPage"; go.SetActive(false);
+                NativeUi.Strip(go);
+                // Strip removed FrontendOptionsMenu before activation, including all native save/reset listeners.
+                NativePage page = go.AddComponent<NativePage>();
+                if (host.parent == null && host.name == "ModSettingsCanvas") page.ownedCanvas = host.gameObject;
+                page.root = owner; page.Catalog = catalog; page.ButtonTemplate = sourceButton; page.TextTemplate = sourceText;
+                page.pinned = ModSettingsPlugin.Instance.Pins;
+                page.ScrollbarTemplate = source.Find("SettingsBody/ContentPC/T17Scrollbar").GetComponent<T17Scrollbar>();
+                Transform body = go.transform.Find("SettingsBody");
+                foreach (string path in new string[] { "ContentPC", "ContentConsole", "Cancel", "Confirm", "SafeAreaAdjuster" })
+                { Transform child = body.Find(path); if (child != null) UnityEngine.Object.DestroyImmediate(child.gameObject); }
+                // Decorations remain native; text outside the new body must not show the game's build number.
+                foreach (T17Text text in go.GetComponentsInChildren<T17Text>(true))
+                    if (text != body.Find("HeaderBacker/Header").GetComponent<T17Text>()) text.gameObject.SetActive(false);
+                NativeUi.Label(body.Find("HeaderBacker/Header"), Texts.Title);
+                RectTransform title = body.Find("HeaderBacker/Header") as RectTransform;
+                title.anchoredPosition = new Vector2(0, title.anchoredPosition.y);
+                Canvas.ForceUpdateCanvases();
+                ResizeFrame(body as RectTransform);
+                page.Build(body);
+                NavigateOnUICancel cancel = go.AddComponent<NavigateOnUICancel>();
+                cancel.m_DoThisOnUICancel = new UnityEvent(); cancel.m_DoThisOnUICancel.AddListener(page.Cancel);
+                if (owner is FrontendRootMenu || owner is InGameRootMenu)
+                {
+                    page.OnShow = (BaseMenuBehaviourEvent)Delegate.CreateDelegate(typeof(BaseMenuBehaviourEvent), owner,
+                        AccessTools.Method(owner.GetType(), "OnMenuShow"));
+                    page.OnHide = (BaseMenuBehaviourEvent)Delegate.CreateDelegate(typeof(BaseMenuBehaviourEvent), owner,
+                        AccessTools.Method(owner.GetType(), "OnMenuHide"));
+                }
+                page.m_bSelectTopElementOnShow = false;
+                page.MenuName = Texts.Title;
+                page.DoSingleTimeInitialize();
+                return page;
+            }
+            catch
+            {
+                UnityEngine.Object.Destroy(go);
+                if (host.parent == null && host.name == "ModSettingsCanvas") UnityEngine.Object.Destroy(host.gameObject);
+                throw;
+            }
         }
         private void Build(Transform body)
         {
             RectTransform area = NativeUi.Rect(body, "ModSettingsContent", new Vector2(.035f, .18f), new Vector2(.97f, .825f));
             Left = new ScrollColumn(area, "Mods", Vector2.zero, new Vector2(.28f, 1));
             Right = new ScrollColumn(area, "Settings", new Vector2(.30f, 0), Vector2.one);
-            Left.AddScrollbar(scrollbarTemplate); Right.AddScrollbar(scrollbarTemplate);
-            heading = NativeUi.Text(TextTemplate, NativeUi.Rect(body, "CurrentMod", new Vector2(.61f, .84f), new Vector2(.97f, .95f)), "FullTitle", "", 25);
-            heading.resizeTextForBestFit = true; heading.resizeTextMinSize = 12; heading.resizeTextMaxSize = 25;
-            heading.color = new Color(.10f, .20f, .27f);
+            Left.AddScrollbar(ScrollbarTemplate); Right.AddScrollbar(ScrollbarTemplate);
+            search = NativeTextInput.Create(this, body, "Search", query, Texts.Search,
+                delegate(string value) { Remember(); query = value; BuildSettings(true); });
+            RectTransform searchRect = search.GetComponent<RectTransform>();
+            searchRect.anchorMin = new Vector2(.61f, .89f); searchRect.anchorMax = new Vector2(.97f, .89f);
+            searchRect.sizeDelta = new Vector2(0, 46); searchRect.anchoredPosition = Vector2.zero;
             // Leave the native frame's lower-left notch clear; use the footer before Close.
             help = NativeUi.Text(TextTemplate, NativeUi.Rect(body, "Explanation", new Vector2(.21f, .105f), new Vector2(.73f, .165f)), "Help", Texts.Hint, 18);
             T17Button close = NativeUi.CloneButton(ButtonTemplate, body, "CloseModSettings", Texts.Close, delegate { Hide(true, false); });
@@ -88,10 +107,10 @@ namespace OC2ModSettings
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             Overlay = new NativeOverlay(this, body);
         }
-        internal void Open(FrontendRootMenu owner, GameObject source)
+        internal void Open(RootMenu owner, GameObject source)
         {
             if (gameObject.activeSelf) return;
-            root = owner; invoker = source; closing = false;
+            root = owner; invoker = source; closing = false; language = Localization.GetLanguage();
             ownedState = true;
             Transform world = owner.transform.Find("WorldSpaceCanvas");
             if (world != null)
@@ -107,6 +126,7 @@ namespace OC2ModSettings
             { previousBlockKitchen = T17FrontendFlow.Instance.BlockFocusKitchen; T17FrontendFlow.Instance.BlockFocusKitchen = true; }
             InviteMonitor.InviteAccepted += Invited;
             Show(owner.CurrentGamepadUser, owner, null, false);
+            AcquireGameplayInput();
             Left.Bar.SetEventSystem(Domain); Right.Bar.SetEventSystem(Domain);
             foreach (T17Button button in GetComponentsInChildren<T17Button>(true)) button.SetEventSystem(Domain);
             Reload();
@@ -136,6 +156,7 @@ namespace OC2ModSettings
         protected override void OnDestroy()
         {
             ReleaseOwnedState(); DisposeEditors();
+            if (ownedCanvas != null) UnityEngine.Object.Destroy(ownedCanvas);
             base.OnDestroy();
         }
         private void OnDisable()
@@ -150,6 +171,7 @@ namespace OC2ModSettings
             if (!ownedState) return; ownedState = false;
             hoveredPin = null;
             CancelEdits(); InviteMonitor.InviteAccepted -= Invited; RestoreBackground();
+            ReleaseGameplayInput();
             if (engagement != null) { engagement.Release(); engagement = null; }
             if (T17FrontendFlow.Instance != null) T17FrontendFlow.Instance.BlockFocusKitchen = previousBlockKitchen;
         }
@@ -160,6 +182,8 @@ namespace OC2ModSettings
             base.Update();
             if (!gameObject.activeInHierarchy || rebuilding || Time.realtimeSinceStartup < nextRefresh) return;
             nextRefresh = Time.realtimeSinceStartup + .2f;
+            if (language != Localization.GetLanguage())
+            { language = Localization.GetLanguage(); foreach (EditorRow editor in editors) editor.Refresh(); }
             if (pinRevision != pinned.Revision) ReorderPinnedTabs();
             if (Catalog.ConsumeDirty())
             {

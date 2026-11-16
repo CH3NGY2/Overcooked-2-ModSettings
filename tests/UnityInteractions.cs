@@ -22,14 +22,16 @@ public sealed partial class ModSettingsUnityTests
         Check(page.Right.Content.Find("Setting_General_Enabled") != null, "explicit confirmation changes active MOD");
         Submit(first, page); yield return null; yield return null; yield return null;
         NativeTextInput input = page.Right.Content.Find("Setting_Types_string").GetComponentInChildren<NativeTextInput>();
-        input.Begin(); typeof(NativeTextInput).GetField("draft", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(input, "unconfirmed");
+        input.Begin(); input.ChangeText("saved on change");
+        Check((string)fixture["Types", "string"].BoxedValue == "saved on change" && input.IsEditing,
+            "string input saves immediately while editing without confirmation");
         Submit(second, page); yield return null; yield return null;
-        Check((string)fixture["Types", "string"].BoxedValue == "original", "switch discards unconfirmed text without blur commit");
+        Check((string)fixture["Types", "string"].BoxedValue == "saved on change", "switch retains already saved text without another blur commit");
         Submit(first, page); yield return null; yield return null; yield return null;
         input = page.Right.Content.Find("Setting_Types_string").GetComponentInChildren<NativeTextInput>();
-        input.Begin(); typeof(NativeTextInput).GetField("draft", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(input, "confirmed"); input.Confirm();
+        input.Begin(); input.ChangeText("confirmed"); input.Confirm();
         Check((string)fixture["Types", "string"].BoxedValue == "confirmed", "confirmed text commits real ConfigEntry");
-        NativeTextInput search = page.Right.Content.Find("Search").GetComponent<NativeTextInput>(); search.Begin();
+        NativeTextInput search = page.transform.Find("SettingsBody/Search").GetComponent<NativeTextInput>(); search.Begin();
         typeof(NativeTextInput).GetField("draft", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(search, "__no_results__"); search.Confirm();
         yield return null; yield return null; yield return null;
         Check(page.Right.Content.Find("Empty") != null, "current MOD search renders empty state");

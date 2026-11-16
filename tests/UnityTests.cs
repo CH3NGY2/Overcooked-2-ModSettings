@@ -50,7 +50,8 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
             using (SHA256 sha = SHA256.Create())
             {
                 byte[] identity = System.Text.Encoding.UTF8.GetBytes(__result);
-                sandbox = Path.Combine(Path.Combine(output, "saves"), BitConverter.ToString(sha.ComputeHash(identity)).Replace("-", "") + ".save");
+                // PCSaveManager.SaveFile splits the directory at '/', even on Windows.
+                sandbox = Path.Combine(Path.Combine(output, "saves"), BitConverter.ToString(sha.ComputeHash(identity)).Replace("-", "") + ".save").Replace('\\', '/');
                 if (File.Exists(__result)) { hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(__result))).Replace("-", ""); File.Copy(__result, sandbox); }
             }
             File.AppendAllText(Path.Combine(output, "saves.tsv"), hash + "\t" + __result + Environment.NewLine);
@@ -121,6 +122,13 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         }
         RegisterFixtures(fixtureCount);
         VerifyHostIsolation();
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-modSettingsShortcutOnly") >= 0)
+        {
+            IEnumerator shortcutOnly = VerifyShortcut(root); while (shortcutOnly.MoveNext()) yield return shortcutOnly.Current;
+            IEnumerator rebuildOnly = VerifySceneRebuild(root); while (rebuildOnly.MoveNext()) yield return rebuildOnly.Current;
+            IEnumerator scenesOnly = VerifyShortcutScenes(); while (scenesOnly.MoveNext()) yield return scenesOnly.Current;
+            File.WriteAllText(Path.Combine(output, "result.txt"), "PASS: " + assertions + " actual Unity shortcut assertions"); yield break;
+        }
         Transform tab = root.transform.Find("WorldSpaceCanvas/Safezone_Rootmenu/RootTab/CustomizationOptions");
         Check(tab != null, "native customization tab exists");
         FrontendMenuBehaviour menu = tab.GetComponent<FrontendMenuBehaviour>();
@@ -129,6 +137,20 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         T17Button button = tab.Find("ModSettingsEntry").GetComponent<T17Button>();
         Check(button != null && button.isActiveAndEnabled, "single entry created under chef tab");
         CheckRaycast(button, root.CachedEventSystem, "entry is topmost selectable at its real screen center");
+        foreach (Component component in button.GetComponentsInChildren<Component>(true))
+            File.AppendAllText(Path.Combine(output, "entry-focus.txt"), component.gameObject.name + ": " + component.GetType().FullName + Environment.NewLine);
+        File.AppendAllText(Path.Combine(output, "entry-focus.txt"), "Target=" + button.targetGraphic + " transition=" + button.transition + " colors=" + button.colors.normalColor + "/" + button.colors.highlightedColor);
+        ExecuteEvents.Execute(button.gameObject, new PointerEventData(root.CachedEventSystem), ExecuteEvents.pointerEnterHandler);
+        yield return null; yield return null;
+        Check(root.CachedEventSystem.currentSelectedGameObject == button.gameObject, "hovering settings entry gives it native focus");
+        Check(button.targetGraphic != null && button.transform.Find("Highlight").gameObject.activeSelf,
+            "focused entry shows its native highlight graphic");
+        root.CachedEventSystem.SetSelectedGameObject(tab.Find("CustomChef").gameObject); yield return null; yield return null;
+        Check(!button.transform.Find("Highlight").gameObject.activeSelf, "entry highlight clears when focus moves away");
+        ExecuteEvents.Execute(button.gameObject, new PointerEventData(root.CachedEventSystem) { button = PointerEventData.InputButton.Left }, ExecuteEvents.pointerDownHandler);
+        yield return null; yield return null;
+        Check(root.CachedEventSystem.currentSelectedGameObject == button.gameObject && button.transform.Find("Highlight").gameObject.activeSelf,
+            "mouse press gives entry focus and visible highlight before opening");
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "chef-entry.png"));
         yield return new WaitForEndOfFrame();
         yield return null;
@@ -154,11 +176,14 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         WriteGeometry(page);
         VerifyLayout(page);
         yield return new WaitForEndOfFrame();
+        IEnumerator overlays = VerifyOverlayDismiss(page); while (overlays.MoveNext()) yield return overlays.Current;
         IEnumerator scrollbars = VerifyScrollbars(page); while (scrollbars.MoveNext()) yield return scrollbars.Current;
         IEnumerator pins = VerifyPins(page); while (pins.MoveNext()) yield return pins.Current;
         IEnumerator editing = VerifyEditing(page); while (editing.MoveNext()) yield return editing.Current;
         if (fixtureCount > 1) { IEnumerator interactions = VerifyInteractions(page); while (interactions.MoveNext()) yield return interactions.Current; }
         IEnumerator types = VerifyTypeEditors(page); while (types.MoveNext()) yield return types.Current;
+        IEnumerator immediate = VerifyImmediateEditing(page); while (immediate.MoveNext()) yield return immediate.Current;
+        IEnumerator keys = VerifyKeyEditors(page); while (keys.MoveNext()) yield return keys.Current;
         IEnumerator lifecycle = VerifyLifecycle(page, button, root); while (lifecycle.MoveNext()) yield return lifecycle.Current;
         for (int i = 0; i < 3; i++)
         {
@@ -169,8 +194,11 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         }
         page.Hide(true, false); yield return null; yield return null;
         Check(root.CachedEventSystem.currentSelectedGameObject == button.gameObject, "close returns focus to MOD settings entry");
+        IEnumerator shortcut = VerifyShortcut(root); while (shortcut.MoveNext()) yield return shortcut.Current;
         IEnumerator rebuild = VerifyRebuild(root, button); while (rebuild.MoveNext()) yield return rebuild.Current;
         IEnumerator scene = VerifySceneRebuild(root); while (scene.MoveNext()) yield return scene.Current;
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-modSettingsGameplay") >= 0)
+        { IEnumerator gameplay = VerifyShortcutScenes(); while (gameplay.MoveNext()) yield return gameplay.Current; }
         File.WriteAllText(Path.Combine(output, "result.txt"), "PASS: " + assertions + " actual Unity assertions");
     }
     private void AcknowledgeKnownNotice()
@@ -195,7 +223,7 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         File.WriteAllText(Path.Combine(output, "geometry.txt"), "Screen=" + Screen.width + "x" + Screen.height
             + "\nLeftViewport=" + page.Left.Viewport.rect + "\nRightViewport=" + page.Right.Viewport.rect
             + "\nLeftContent=" + page.Left.Content.rect + "\nRightContent=" + page.Right.Content.rect);
-        foreach (string path in new string[] { "SettingsBody", "SettingsBody/HeaderBacker", "SettingsBody/HeaderBacker/Header", "SettingsBody/CurrentMod", "SettingsBody/Explanation", "SettingsBody/CloseModSettings" })
+        foreach (string path in new string[] { "SettingsBody", "SettingsBody/HeaderBacker", "SettingsBody/HeaderBacker/Header", "SettingsBody/Search", "SettingsBody/Explanation", "SettingsBody/CloseModSettings" })
         {
             Transform item = page.transform.Find(path); RectTransform rect = item as RectTransform;
             Vector3[] corners = new Vector3[4]; rect.GetWorldCorners(corners);

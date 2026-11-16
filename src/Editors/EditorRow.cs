@@ -12,11 +12,12 @@ namespace OC2ModSettings
     {
         internal SettingRow Row;
         internal RectTransform Root;
-        internal float Height = 116;
+        internal float Height = 68;
         internal readonly List<Selectable> Controls = new List<Selectable>();
         internal Selectable First { get { return Controls.Count == 0 ? null : Controls[0]; } }
         private NativePage page;
         private T17Text valueLabel;
+        private Image toggleIcon;
         private NativeTextInput text;
         private PreviewSlider slider;
         private IDisposable custom;
@@ -29,13 +30,16 @@ namespace OC2ModSettings
         {
             EditorRow editor = new EditorRow { Row = row, page = page };
             editor.Root = NativeUi.Rect(page.Right.Content, "Setting_" + row.Identity.Replace('\n', '_'), Vector2.zero, Vector2.one);
-            NativeUi.Backer(editor.Root, new Color(1, 1, 1, .10f));
-            RectTransform name = NativeUi.Rect(editor.Root, "Name", new Vector2(0, .63f), Vector2.one);
-            NativeUi.Text(page.TextTemplate, name, "Text", row.Metadata.Name, 23);
+            NativeUi.Backer(editor.Root, new Color(1, 1, 1, .08f)).raycastTarget = false;
+            RectTransform name = NativeUi.Rect(editor.Root, "Name", new Vector2(.01f, .08f), new Vector2(.32f, .92f));
+            T17Text label = NativeUi.Text(page.TextTemplate, name, "Text", row.Metadata.Name, 22);
+            label.color = new Color(.10f, .20f, .27f); label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 16; label.resizeTextMaxSize = 22;
             if (page.Catalog.Renderers.TryGet(row.Entry, out editor.renderer) && !row.Metadata.ReadOnly)
                 editor.BuildCustom();
             else if (!ValueCodec.Editable(row)) editor.ReadOnly();
             else editor.BuildBuiltin(width);
+            editor.Arrange();
             foreach (Selectable control in editor.Controls)
             {
                 RowFocus focus = control.gameObject.AddComponent<RowFocus>(); focus.Row = editor.Root; focus.Column = page.Right;
@@ -64,8 +68,13 @@ namespace OC2ModSettings
             {
                 T17Button toggle = Button("Toggle", "", 0, .80f, delegate { Commit(!(bool)Row.Entry.BoxedValue); });
                 valueLabel = toggle.GetComponentInChildren<T17Text>();
+                valueLabel.rectTransform.offsetMin = new Vector2(70, 3);
+                RectTransform icon = NativeUi.Rect(toggle.transform, "StateIcon", new Vector2(0, .5f), new Vector2(0, .5f));
+                icon.sizeDelta = new Vector2(64, 64); icon.anchoredPosition = new Vector2(36, 0);
+                toggleIcon = icon.gameObject.AddComponent<Image>(); toggleIcon.preserveAspect = true; toggleIcon.raycastTarget = false;
             }
-            else if (type == typeof(KeyCode) || type == typeof(KeyboardShortcut))
+            else if (type == typeof(KeyCode)) BuildKeyCode();
+            else if (type == typeof(KeyboardShortcut))
             {
                 T17Button key = Button("Capture", "", 0, .80f, delegate { page.Overlay.Capture(Row.Metadata.Name, type == typeof(KeyboardShortcut), Commit); });
                 valueLabel = key.GetComponentInChildren<T17Text>();
@@ -77,13 +86,14 @@ namespace OC2ModSettings
             else if (ComponentEditor.Supports(type)) BuildComponents(width);
             else
             {
-                text = NativeTextInput.Create(page, Root, "ExactValue", "", "", delegate(string input)
+                text = NativeTextInput.Create(page, Root, "ExactValue", "", "", null);
+                text.Changed = delegate(string input)
                 {
-                    try { Commit(ValueCodec.Parse(Row, input)); } catch (Exception e) { page.ShowError(e.Message); Refresh(); }
-                });
+                    try { Commit(ValueCodec.Parse(Row, input)); return true; }
+                    catch (Exception e) { page.ShowError(e.Message); return false; }
+                };
                 RectTransform rect = text.GetComponent<RectTransform>(); rect.anchorMin = new Vector2(0, .12f); rect.anchorMax = new Vector2(.66f, .62f);
                 rect.offsetMin = new Vector2(4, 2); rect.offsetMax = new Vector2(-4, -2); Controls.Add(text);
-                Button("Confirm", Texts.Confirm, .66f, .82f, delegate { text.Confirm(); });
                 BuildRange();
             }
             if (!Row.Metadata.HideDefault) Button("Default", Texts.Defaults, .82f, 1, delegate { CancelPending(); Commit(Row.Entry.DefaultValue); });
@@ -93,6 +103,7 @@ namespace OC2ModSettings
             CommitResult result = ConfigCommit.Apply(Row, value);
             preview = null; Refresh();
             if (!result.Success) page.ShowError(Row.Metadata.Name + ": " + result.Error);
+            else page.ClearError();
         }
         internal void Refresh()
         {
@@ -100,8 +111,14 @@ namespace OC2ModSettings
             try
             {
                 object value = Row.Entry.BoxedValue;
-                if (text != null && !text.HasPending) text.SetValue(ValueCodec.Format(Row, value));
-                if (valueLabel != null) NativeUi.Label(valueLabel.transform, ValueCodec.Format(Row, value)
+                RefreshKeyCapture();
+                if (toggleIcon != null)
+                {
+                    toggleIcon.sprite = NativeIcons.Get((bool)value ? "ToggleOn" : "ToggleOff");
+                    toggleIcon.color = (bool)value ? new Color(.43f, .94f, .69f) : new Color(.76f, .83f, .87f);
+                }
+                if (text != null) text.SetValue(ValueCodec.Format(Row, value));
+                if (valueLabel != null) NativeUi.Label(valueLabel.transform, (Row.Entry.SettingType == typeof(bool) ? Texts.Boolean((bool)value) : ValueCodec.Format(Row, value))
                     + (!ValueCodec.Editable(Row) ? "  " + (Row.Metadata.ReadOnly ? Texts.Locked : Texts.ReadOnly)
                         : (Row.Entry.SettingType.IsEnum || Choices() != null ? " ▾" : "")));
                 if (slider != null && !slider.Pending) { slider.value = ToNormalized(value); slider.Pending = false; RefreshPercent(slider.value); }
@@ -115,10 +132,12 @@ namespace OC2ModSettings
         internal bool CancelPending()
         {
             bool pending = false;
+            if (keyCapture != null) { CancelKeyCapture(); pending = true; }
             if (text != null && text.HasPending) { text.Cancel(); pending = true; }
             foreach (NativeTextInput component in components) if (component.HasPending) { component.Cancel(); pending = true; }
             if (hex != null && hex.HasPending) { hex.Cancel(); pending = true; }
             if (slider != null && slider.Pending) { slider.Cancel(); pending = true; }
+            foreach (PreviewSlider channel in colorSliders) if (channel.Pending) { channel.Cancel(); pending = true; }
             Delegate cancel;
             try
             {

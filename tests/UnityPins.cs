@@ -17,12 +17,14 @@ public sealed partial class ModSettingsUnityTests
         if (fixtureCount < 2) yield break;
         string guid = "fixture." + (fixtureCount - 1).ToString("D2");
         ModPin candidate = page.Left.Content.Find("Mod_" + guid).GetComponent<ModPin>();
+        string[] originalOrder = new string[page.Left.Content.childCount];
+        for (int i = 0; i < originalOrder.Length; i++) originalOrder[i] = page.Left.Content.GetChild(i).name;
         float left = page.Left.Content.anchoredPosition.y, right = page.Right.Content.anchoredPosition.y;
-        string activeName = page.transform.Find("SettingsBody/CurrentMod").GetComponentInChildren<T17Text>().text;
+        Transform activeRow = page.Right.Content.Find("Setting_Types_boolean");
         Submit(candidate.Button, page); yield return null; yield return null;
         Check(ModSettingsPlugin.Instance.Pins.Contains(guid) && page.Left.Content.GetChild(0) == candidate.Owner.transform,
             "pin moves GUID owner before alphabetically sorted unpinned MODs");
-        Check(page.transform.Find("SettingsBody/CurrentMod").GetComponentInChildren<T17Text>().text == activeName,
+        Check(activeRow != null && page.Right.Content.Find("Setting_Types_boolean") == activeRow,
             "pinning a different MOD does not activate it");
         Check(Mathf.Abs(left - page.Left.Content.anchoredPosition.y) < 1 && Mathf.Abs(right - page.Right.Content.anchoredPosition.y) < 1,
             "pin reorder preserves independent column scroll positions");
@@ -34,8 +36,9 @@ public sealed partial class ModSettingsUnityTests
         CheckRaycast(candidate.Button, page.Domain, "pinned MOD icon is pointer reachable");
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-pinned.png")); yield return new WaitForEndOfFrame(); yield return null;
         Submit(candidate.Button, page); yield return null; yield return null;
-        Check(!ModSettingsPlugin.Instance.Pins.Contains(guid) && page.Left.Content.GetChild(0).name == "Mod_fixture.00",
-            "unpin restores display-name order with GUID tie breaker");
+        bool restored = !ModSettingsPlugin.Instance.Pins.Contains(guid) && page.Left.Content.childCount == originalOrder.Length;
+        for (int i = 0; restored && i < originalOrder.Length; i++) restored &= page.Left.Content.GetChild(i).name == originalOrder[i];
+        Check(restored, "unpin restores prior stable order while preserving existing user pins");
         ExecuteEvents.Execute(candidate.Owner.gameObject, new PointerEventData(page.Domain), ExecuteEvents.pointerEnterHandler);
         Check(candidate.Button.GetComponent<CanvasGroup>().alpha == 1, "hover reveals unpinned MOD icon");
         ExecuteEvents.Execute(candidate.Owner.gameObject, new PointerEventData(page.Domain), ExecuteEvents.pointerExitHandler);

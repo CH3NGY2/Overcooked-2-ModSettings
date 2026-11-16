@@ -13,7 +13,7 @@ public sealed partial class ModSettingsUnityTests
 {
     private void Enter(NativeTextInput input, string value)
     {
-        input.Begin(); typeof(NativeTextInput).GetField("draft", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(input, value);
+        input.Begin(); input.ChangeText(value);
         input.Confirm();
     }
     private IEnumerator VerifyTypeEditors(NativePage page)
@@ -41,13 +41,13 @@ public sealed partial class ModSettingsUnityTests
         Color color = (Color)fixture["Types", "color"].BoxedValue;
         Check(color.r == 1 && color.g == 0 && Mathf.Abs(color.a - 128f / 255) < .001f, "RGBA hex commits actual color");
         Submit(page.Right.Content.Find("Setting_Types_choice/Dropdown"), page); yield return null;
-        Submit(page.transform.Find("SettingsBody/ModSettingsOverlay/Dialog/Choices/Viewport/Content/Choice_1"), page); yield return null;
+        Submit(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_1"), page); yield return null;
         Check((string)fixture["Types", "choice"].BoxedValue == "B", "candidate overlay choice commits selected value");
         Submit(page.Right.Content.Find("Setting_Types_ordinaryEnum/Dropdown"), page); yield return null;
-        Submit(page.transform.Find("SettingsBody/ModSettingsOverlay/Dialog/Choices/Viewport/Content/Choice_1"), page); yield return null;
+        Submit(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_1"), page); yield return null;
         Check((SampleChoice)fixture["Types", "ordinaryEnum"].BoxedValue == SampleChoice.Second, "ordinary enum dropdown commits selected member");
         Submit(page.Right.Content.Find("Setting_Types_flags/Dropdown"), page); yield return null;
-        Submit(page.transform.Find("SettingsBody/ModSettingsOverlay/Dialog/Choices/Viewport/Content/Choice_2"), page); yield return null;
+        Submit(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_2"), page); yield return null;
         Check((SampleFlags)fixture["Types", "flags"].BoxedValue == SampleFlags.Both && page.Overlay.IsOpen, "flags overlay toggles bit and stays open");
         page.Overlay.Close();
         ConfigFile empty = new ConfigFile(Path.Combine(output, "empty.cfg"), false);
@@ -68,7 +68,7 @@ public sealed partial class ModSettingsUnityTests
         Check(percentRow.Find("Percent").GetComponentInChildren<T17Text>().text == "45.0%"
             && !percentRow.GetComponentInChildren<NativeTextInput>().Value.Contains("%"), "percent preview preserves parseable exact input");
         percentSlider.Cancel(); percentage.Dispose(); yield return new WaitForSecondsRealtime(.3f);
-        foreach (string key in new string[] { "enum", "shortcut" })
+        foreach (string key in new string[] { "shortcut" })
         {
             object before = fixture["Types", key].BoxedValue;
             Submit(page.Right.Content.Find("Setting_Types_" + key + "/Capture"), page); yield return null;

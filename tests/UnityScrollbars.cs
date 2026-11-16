@@ -50,7 +50,8 @@ public sealed partial class ModSettingsUnityTests
                 bar.value = 1; yield return null;
                 Check(Mathf.Abs(column.Content.anchoredPosition.y) < 1, name + " scrollbar can return content to top");
             }
-            else Check(Mathf.Abs(bar.value - 1) < .01f, name + " non-overflowing scrollbar remains at top");
+            else Check(Mathf.Abs(column.Content.anchoredPosition.y) < 1 && Mathf.Abs(bar.size - 1) < .01f,
+                name + " non-overflowing scrollbar spans full rail and content remains at top");
             column.Content.anchoredPosition = before;
             File.AppendAllText(Path.Combine(output, "scrollbars.txt"), name + " track=" + track + " viewport=" + view
                 + " thumbSize=" + bar.size + " expected=" + expected + "\n");

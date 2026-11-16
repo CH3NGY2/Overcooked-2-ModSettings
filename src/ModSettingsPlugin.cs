@@ -17,6 +17,8 @@ namespace OC2ModSettings
         internal PinnedMods Pins;
         private Harmony harmony;
         private NativeEntry entry;
+        private NativeShortcut shortcut;
+        internal NativePage LobbyPage { get { return shortcut == null ? null : shortcut.LobbyPage; } }
         private bool available;
         public int GetApiVersionV1() { return 1; }
         public string GetVersionV1() { return Version; }
@@ -48,6 +50,7 @@ namespace OC2ModSettings
                 harmony = new Harmony(Guid);
                 NativeHooks.Install(harmony);
                 entry = new NativeEntry(this);
+                shortcut = new NativeShortcut(this, entry);
                 available = true;
                 Logger.LogInfo("API v1 ready; selected implementation " + Version + " from " + GetType().Assembly.Location
                     + ". Duplicate versions require identical source; loader fallback requires restart/removing the failed candidate.");
@@ -63,15 +66,18 @@ namespace OC2ModSettings
         private void Update()
         {
             if (entry != null) entry.Tick();
+            if (shortcut != null) shortcut.Tick(Input.GetKeyDown(KeyCode.BackQuote));
         }
         internal void Report(string target, Exception error) { Logger.LogError(target + "\n" + error); }
         private void OnDestroy()
         {
             available = false;
+            if (shortcut != null) shortcut.Dispose();
             if (entry != null) entry.Dispose();
+            NativePageTemplate.Dispose();
             Catalog.Dispose();
             if (Pins != null) Pins.Dispose();
-            ModPin.DisposeIcons();
+            NativeIcons.Dispose();
             if (harmony != null) harmony.UnpatchSelf();
             if (Instance == this) Instance = null;
         }

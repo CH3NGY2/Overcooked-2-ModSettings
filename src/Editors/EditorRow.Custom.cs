@@ -12,6 +12,7 @@ namespace OC2ModSettings
         private readonly Dictionary<string, Delegate> customCallbacks = new Dictionary<string, Delegate>();
         private void BuildCustom()
         {
+            Height = 140;
             RectTransform content = NativeUi.Rect(Root, "CustomEditor", Vector2.zero, new Vector2(.8f, .62f));
             IDictionary<string, object> host = new Dictionary<string, object>();
             host["Version"] = 1;
@@ -20,6 +21,7 @@ namespace OC2ModSettings
             {
                 CommitResult result = ConfigCommit.Apply(Row, value);
                 if (!result.Success) page.ShowError(result.Error);
+                else page.ClearError();
                 return new Dictionary<string, object> { { "Success", result.Success }, { "ActualValue", result.ActualValue }, { "Error", result.Error } };
             });
             host["SetHeight"] = new Action<float>(delegate(float height) { page.ResizeRow(this, Mathf.Clamp(height, 80, 600)); });
@@ -57,11 +59,6 @@ namespace OC2ModSettings
             {
                 custom = ((Func<RectTransform, ConfigEntryBase, IDictionary<string, object>, IDisposable>)renderer["Create"])(content, Row.Entry, host);
                 if (custom == null) throw new InvalidOperationException("Renderer Create must return a disposable lifetime.");
-                Button("CustomConfirm", Texts.Confirm, .82f, 1, delegate
-                {
-                    try { Delegate callback; if (customCallbacks.TryGetValue("Commit", out callback)) ((Func<bool>)callback)(); }
-                    catch (Exception error) { page.ShowError(error.Message); }
-                });
             }
             catch (Exception error)
             {

@@ -109,11 +109,11 @@ public sealed partial class ModSettingsUnityTests
         Submit(page.Left.Content.Find("Mod_fixture.00"), page); yield return null; yield return null; yield return null;
         fixture["Types", "string"].BoxedValue = "changed before reset";
         AccessTools.Method(typeof(NativePage), "RestoreDefaults").Invoke(page, null); yield return null;
-        Submit(page.transform.Find("SettingsBody/ModSettingsOverlay/Dialog/Choices/Viewport/Content/Choice_0"), page); yield return null;
+        Submit(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_0"), page); yield return null;
         Check((string)fixture["Types", "string"].BoxedValue == "original" && (int)fixture["Types", "int"].BoxedValue == int.MinValue, "confirmed bulk defaults restore owning MOD values");
         // Use the page-owned clear button, through the native button event path.
         Submit(page.Right.Content.Find("Setting_Types_shortcut/Capture"), page); yield return null;
-        Submit(page.transform.Find("SettingsBody/ModSettingsOverlay/Dialog/Clear"), page); yield return null;
+        Submit(page.Overlay.Root.Find("Dialog/Clear"), page); yield return null;
         Check(((KeyboardShortcut)fixture["Types", "shortcut"].BoxedValue).MainKey == KeyCode.None && !page.Domain.IsDisabled(), "capture clear commits empty shortcut and releases domain");
         Submit(page.transform.Find("SettingsBody/CloseModSettings"), page); yield return null;
         Check(!page.gameObject.activeSelf && T17FrontendFlow.Instance.BlockFocusKitchen, "close button closes immediately and preserves previous kitchen block");

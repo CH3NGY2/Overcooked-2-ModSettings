@@ -23,9 +23,11 @@ namespace OC2ModSettings
         }
         internal void AddScrollbar(T17Scrollbar template)
         {
+            if (template == null) throw new System.InvalidOperationException("Native scrollbar template component missing.");
             GameObject copy = UnityEngine.Object.Instantiate(template.gameObject, Scroll.transform, false);
             copy.name = "VerticalScrollbar"; NativeUi.Strip(copy);
             Bar = copy.GetComponent<T17Scrollbar>();
+            if (Bar == null || Bar.handleRect == null) throw new System.InvalidOperationException("Native scrollbar clone handle missing; template handle=" + template.handleRect);
             Graphic track = copy.GetComponent<Graphic>();
             if (track == null) { track = copy.AddComponent<Image>(); track.color = Color.clear; }
             track.raycastTarget = true;

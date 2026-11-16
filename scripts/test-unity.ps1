@@ -1,6 +1,6 @@
 param([string]$GameRoot='E:\SteamLibrary\steamapps\common\Overcooked! 2',[switch]$WithoutFastInit,
     [string[]]$EmbeddedAssemblies=@(),[string]$SelectedAssembly='', [string]$ExpectedVersion='1.0.0',
-    [int]$FixtureCount=30,[switch]$NoStandalone)
+    [int]$FixtureCount=30,[switch]$NoStandalone,[switch]$WithGameplay,[switch]$ShortcutOnly)
 $ErrorActionPreference='Stop'
 if(Get-Process -Name Overcooked2 -ErrorAction SilentlyContinue){throw 'A player game is running; no test deployment performed.'}
 & (Join-Path $PSScriptRoot 'build.ps1') -GameRoot $GameRoot
@@ -31,6 +31,8 @@ try{
     $steam=(Get-Process -Name steam -ErrorAction SilentlyContinue | Select-Object -First 1).Path
     if(-not $steam){$steam=(Get-ItemProperty -LiteralPath 'HKCU:\Software\Valve\Steam').SteamExe}
     $arguments=@('-applaunch','728880','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',('"'+(Join-Path $run 'player.log')+'"'),'-modSettingsTest',('"'+$run+'"'),'-modSettingsExpectedVersion',$ExpectedVersion,'-modSettingsFixtureCount',"$FixtureCount",'-modSettingsExpectedHosts',"$($EmbeddedAssemblies.Count)")
+    if($WithGameplay){$arguments+='-modSettingsGameplay'}
+    if($ShortcutOnly){$arguments+='-modSettingsShortcutOnly'}
     Start-Process -FilePath $steam -ArgumentList $arguments -WindowStyle Hidden | Out-Null
     Write-Output "Unity run: $run"
     $deadline=(Get-Date).AddSeconds(220); $seen=$false

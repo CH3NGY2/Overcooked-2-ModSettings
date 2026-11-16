@@ -15,12 +15,14 @@ namespace OC2ModSettings
         private KeyCapture capture;
         private readonly List<T17Button> buttons = new List<T17Button>();
         internal bool IsOpen { get { return panel != null; } }
+        internal Transform Root { get { return panel == null ? null : panel.transform; } }
         internal NativeOverlay(NativePage owner, Transform body) { page = owner; parent = body; }
         internal void Choose(string title, string[] values, Action<int> selected)
         {
             RectTransform root = Begin(title);
             ScrollColumn column = new ScrollColumn(root, "Choices", new Vector2(.04f, .08f), new Vector2(.96f, .86f));
-            float width = Mathf.Max(300, root.rect.width * .92f);
+            column.AddScrollbar(page.ScrollbarTemplate); column.Bar.SetEventSystem(page.Domain);
+            float width = Mathf.Max(300, root.rect.width * .92f - 30);
             for (int i = 0; i < values.Length; i++)
             {
                 int index = i;
@@ -32,6 +34,8 @@ namespace OC2ModSettings
             }
             column.Height(values.Length * 48); BindChoices();
         }
+        internal void FocusChoice(int index)
+        { if (page.Domain != null && index >= 0 && index < buttons.Count) page.Domain.SetSelectedGameObject(buttons[index].gameObject); }
         internal void Capture(string title, bool shortcut, Action<object> selected)
         {
             RectTransform root = Begin(title + "\n" + Texts.Capture);
@@ -45,10 +49,13 @@ namespace OC2ModSettings
         private RectTransform Begin(string title)
         {
             Close(); previous = page.Domain == null ? null : page.Domain.currentSelectedGameObject;
-            RectTransform shield = NativeUi.Rect(parent, "ModSettingsOverlay", Vector2.zero, Vector2.one);
+            RectTransform shield = NativeUi.Rect(parent.GetComponentInParent<Canvas>().transform,
+                "ModSettingsOverlay", Vector2.zero, Vector2.one);
             NativeUi.Backer(shield, new Color(.04f, .07f, .12f, .82f)); panel = shield.gameObject;
             RectTransform body = NativeUi.Rect(shield, "Dialog", new Vector2(.14f, .15f), new Vector2(.86f, .88f));
             NativeUi.Backer(body, new Color(.9f, .93f, .94f, 1));
+            OverlayDismiss dismiss = shield.gameObject.AddComponent<OverlayDismiss>();
+            dismiss.Initialize(body, page.Domain, Close);
             T17Text label = NativeUi.Text(page.TextTemplate, NativeUi.Rect(body, "Title", new Vector2(.03f, .87f), new Vector2(.97f, .99f)), "Text", title, 25);
             label.color = new Color(.1f, .14f, .2f);
             shield.SetAsLastSibling(); return body;
@@ -95,6 +102,7 @@ namespace OC2ModSettings
         private void Update()
         {
             if (Time.frameCount <= startFrame + 1) return;
+            if (Input.GetKeyDown(KeyCode.BackQuote)) return;
             if (Input.GetKeyUp(KeyCode.Escape) || (cancelButton != null && cancelButton.JustReleased()))
             { if (cancelButton != null) { cancelButton.ClaimPressEvent(); cancelButton.ClaimReleaseEvent(); } cancel(); return; }
             if (Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.Backspace)
@@ -106,8 +114,14 @@ namespace OC2ModSettings
                 if (key == KeyCode.None || key == KeyCode.Escape || (key >= KeyCode.Mouse0 && key <= KeyCode.Mouse6) || (shortcut && Array.IndexOf(Modifiers, key) >= 0) || !Input.GetKeyDown(key)) continue;
                 List<KeyCode> modifiers = new List<KeyCode>();
                 if (shortcut) foreach (KeyCode modifier in Modifiers) if (Input.GetKey(modifier)) modifiers.Add(modifier);
-                selected(shortcut ? (object)new KeyboardShortcut(key, modifiers.ToArray()) : key); return;
+                AcceptKey(key, modifiers.ToArray()); return;
             }
+        }
+        internal void AcceptKey(KeyCode key, KeyCode[] modifiers)
+        {
+            if (!enabled || key == KeyCode.None || key == KeyCode.Escape || key == KeyCode.BackQuote) return;
+            if (shortcut && Array.IndexOf(Modifiers, key) >= 0) return;
+            selected(shortcut ? (object)new KeyboardShortcut(key, modifiers) : key);
         }
         internal void Release()
         { if (suppressor != null) { if (domain != null) domain.ReleaseSuppressor(suppressor); else suppressor.Release(); suppressor = null; } }

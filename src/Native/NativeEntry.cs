@@ -16,13 +16,14 @@ namespace OC2ModSettings
         private float extension, nextAttempt;
         private GameObject placeholder;
         internal NativeEntry(ModSettingsPlugin owner) { plugin = owner; }
+        internal NativePage ActivePage { get { return page != null && page.gameObject.activeInHierarchy ? page : null; } }
         internal void Refresh(FrontendMenuBehaviour menu, GamepadUser user)
         {
             FrontendRootMenu current = menu.GetComponentInParent<FrontendRootMenu>();
             if (current == null) return;
             if (root != current) { Dispose(); root = current; }
             if (button != null && user != null) button.SetEventSystem(T17EventSystemsManager.Instance.GetEventSystemForGamepadUser(user));
-            if (NativeHooks.Ready(root)) Ensure();
+            if (NativeHooks.Ready(root)) { NativePageTemplate.Capture(root); Ensure(); }
         }
         internal void Tick()
         {
@@ -33,6 +34,7 @@ namespace OC2ModSettings
         }
         private void Ensure()
         {
+            NativePageTemplate.Capture(root);
             if (button != null) return;
             Transform tab = root.transform.Find("WorldSpaceCanvas/Safezone_Rootmenu/RootTab/CustomizationOptions");
             Transform source = tab == null ? null : tab.Find("CustomChef");
@@ -40,6 +42,7 @@ namespace OC2ModSettings
             anchor = source.GetComponent<T17Button>();
             panel = source.parent as RectTransform;
             button = NativeUi.CloneButton(anchor, panel, "ModSettingsEntry", Texts.Title, delegate { Open(); });
+            button.gameObject.AddComponent<MenuEntryFocus>().Initialize(button);
             button.transform.SetSiblingIndex(source.GetSiblingIndex() + 1);
             button.SetEventSystem(root.CachedEventSystem);
             Navigation original = anchor.navigation;
@@ -79,9 +82,17 @@ namespace OC2ModSettings
             }
             catch (Exception e) { plugin.Report("NativeEntry.Open", e); }
         }
+        internal NativePage OpenShortcut(FrontendRootMenu owner)
+        {
+            if (root != owner) { Dispose(); root = owner; }
+            NativePageTemplate.Capture(owner); Ensure();
+            if (page == null) page = NativePage.Create(root, plugin.Catalog);
+            GameObject selected = root.CachedEventSystem.currentSelectedGameObject;
+            page.Open(root, selected); return page;
+        }
         public void Dispose()
         {
-            if (page != null) UnityEngine.Object.Destroy(page.gameObject);
+            if (page != null) { page.Hide(false, false); UnityEngine.Object.Destroy(page.gameObject); }
             if (anchor != null && anchor.navigation.selectOnDown == button)
             { Navigation n = anchor.navigation; n.selectOnDown = next; anchor.navigation = n; }
             if (nextLinked && next != null && next.navigation.selectOnUp == button)

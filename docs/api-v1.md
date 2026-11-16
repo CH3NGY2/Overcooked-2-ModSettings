@@ -42,7 +42,9 @@ BepInEx 选择最高公共版本，同版本候选必须拥有相同实现；升
 
 ## 元数据
 
-同时识别跨程序集复制的 `ConfigurationManagerAttributes` 公共字段：`DispName`、`Category`、`Description`、`Browsable`、`IsAdvanced`、`ReadOnly`、`ShowRangeAsPercent`、`HideDefaultButton`、`Order`、`ObjToStr`、`StrToObj`。覆盖字典使用同名键。布尔值用 `bool`，Order 用 `int`，转换器分别为 `Func<object,string>`、`Func<string,object>`。
+同时识别跨程序集复制的 `ConfigurationManagerAttributes` 公共字段：`DispName`、`Category`、`CategoryOrder`、`Description`、`Browsable`、`IsAdvanced`、`ReadOnly`、`ShowRangeAsPercent`、`HideDefaultButton`、`Order`、`ObjToStr`、`StrToObj`。覆盖字典使用同名键。布尔值用 `bool`，`Order`、`CategoryOrder`用 `int`；公共tag字段也可用`int?`，null表示未指定。转换器分别为 `Func<object,string>`、`Func<string,object>`。
+
+`CategoryOrder`决定分区先后，高值在前；`Order`只决定分区内配置/独立动作顺序，高值在前。同一owner、同一显示Category为一个分区，普通配置和独立动作共同参与排序；调用方应给该区所有行传相同CategoryOrder。部分行未传时沿用该区显式值；若显式值冲突，统一取最高值；整个分区都未传时为0，允许负数。分区同序时按原始cfg Section（纯动作分区按稳定actionId）进行Ordinal排序，最后才按Category打破同一原始身份的平手，因此只改语言文案不会改变分区位置。行内同Order仍按显示名、原始Identity打破平手。行旁动作完全跟随原配置行，其Category/CategoryOrder不覆盖原行。元数据变化会重建目录；不修改cfg的Section/Key，不要求标题添加序号。旧服务会忽略CategoryOrder，需更新实际当选的公共实现。
 
 自动支持 bool、string、有符号/无符号整数、float/double/decimal、范围和百分比、候选值、枚举及 Flags、KeyCode、KeyboardShortcut、Color色板/Hex/透明预览、Vector2/3/4、Quaternion、Rect。自定义类型有可靠 TOML 或成对格式/解析转换器时使用文本编辑，否则显示只读原因。任意 IMGUI CustomDrawer 不会被调用或自动转为原生 UI。
 
@@ -63,6 +65,7 @@ Color行保留Hex、棋盘颜色预览和“选色”按钮。弹层有二维饱
 | `Execute` | 必填 `Action`，Unity主线程业务回调 |
 | `Description` | 可选 `string`，说明/搜索 |
 | `Category` | 可选 `string`，独立行分类，默认 `General` |
+| `CategoryOrder` | 可选 `int`，独立动作所属分区的降序；同区与普通配置统一取值。行旁动作跟随原配置行，此字段不覆盖原分区 |
 | `Order` | 可选 `int`，默认0；独立行在分类内降序，同序按名称及稳定ID；附加按钮在原行内降序，同序按稳定ID |
 | `Entry` | 可选 `ConfigEntryBase`，同一owner配置目录中的原配置项；缺省时为独立行，提供时为行旁按钮 |
 | `CanExecute` | 可选 `Func<bool>`，主线程约每0.2秒及点击前检查，返回false禁用；应轻量、无I/O |

@@ -32,8 +32,10 @@ GetApiVersionV1(): int
 GetStatusV1(): string，ready/unavailable；ready不代表原生菜单当前可交互。
 RegisterConfigV1(string ownerGuid,string displayName,string description,ConfigFile config): IDisposable
 RegisterActionV1(string ownerGuid,string actionId,IDictionary<string,object> descriptor): IDisposable
-描述仅共享BCL/BepInEx类型：Version(int)=1，DisplayName(string)，Execute(Action)必填；Description(string)、Category(string)、Order(int)、CanExecute(Func<bool>)、ClosePage(bool)、Entry(ConfigEntryBase)可选。
-Entry缺省为独立按钮；Entry=现有playerName就是输入框旁按钮。Category决定独立行分类，Order决定独立行或同一配置项附加动作的降序，附加按钮始终跟随原配置行。ClosePage=true先经公共NativePage.Hide释放菜单/弹层/编辑/玩家输入，再同步在Unity主线程调用Execute。更新会显示原生业务弹窗，网页会打开Steam overlay，两个动作都使用ClosePage=true。
+描述仅共享BCL/BepInEx类型：Version(int)=1，DisplayName(string)，Execute(Action)必填；Description(string)、Category(string)、CategoryOrder(int)、Order(int)、CanExecute(Func<bool>)、ClosePage(bool)、Entry(ConfigEntryBase)可选。
+Entry缺省为独立按钮；Entry=现有playerName就是输入框旁按钮。Category决定独立行分类，CategoryOrder决定分区降序，Order决定分区内部行或同一配置项附加动作的降序；附加按钮始终跟随原配置行。ClosePage=true先经公共NativePage.Hide释放菜单/弹层/编辑/玩家输入，再同步在Unity主线程调用Execute。更新会显示原生业务弹窗，网页会打开Steam overlay，两个动作都使用ClosePage=true。
+
+分区排序补充（公共Mod Settings已实现读取）：从HostUtilities现有Section声明顺序统一生成稳定CategoryOrder，高值在前，恢复“Language → MOD设置 → 改名及消息传递 → 常用功能设置……”；不要按翻译后的名称重算。经ConfigureEntryV1原有覆盖字典传入，或在已有ConfigurationManagerAttributes加public int? CategoryOrder供公共服务读取；不另建重复排序表。同一分区的普通配置与独立动作传同一值，检查更新的Order紧接开启刷分模式，CategoryOrder不用于调整区内行。语言切换只换DispName/DisplayName、Category、Description并重新注册租约，CategoryOrder/Order及稳定actionId保持；保留历史cfg section/key，不给标题加回数字。行旁改名按钮沿用playerName所在分区，不自行分区。Configuration Manager现有分区/CustomDrawer逻辑继续保持，这个扩展字段不代表它也自动支持CategoryOrder；需要其排序时复用HostUtilities原有兼容路径。公共实现仍是API v1，旧副本会忽略字段，需安装/内置一致的新源码。
 CanExecute约0.2秒及点击前在主线程调用，必须轻量；仅在适合暴露既有权威状态时使用，业务入口的重入保护始终是权威，不要在接入层复制更新内部布尔状态。
 相同ownerGuid/actionId后注册替换旧动作，旧IDisposable释放不能删新动作。插件销毁释放自己的全部租约；语言变化按现有语言刷新入口更新DisplayName/Description/Category，稳定actionId不变，无每帧注册、重复按钮或重复事件订阅。
 Mod Settings缺失、状态unavailable、旧版缺RegisterActionV1或可选注册失败时，只跳过该可选接入，不能影响Configuration Manager、更新、改名或HostUtilities启动。错误记录一次或限频，日志不带敏感URL。

@@ -1,6 +1,8 @@
 # 1.0.0 本地验证记录
 
-验证日期：2026-11-16。生产编译、桌面边界、真实 Unity 内脚本输入与物理设备/联机分别记录。
+验证日期：2026-11-16至2026-11-17。生产编译、桌面边界、真实 Unity 内脚本输入与物理设备/联机分别记录。
+
+最新鼠标点击定位、局部拖选和CategoryOrder见[输入与分区排序验证](text-selection-category-order.md)：最终完整842项、性能45项，另有专项58项及桌面36项；中间场不重复计数。
 
 最新门禁后全场景可用、字体/遮罩修复、顶部关闭和面板外点击见[常驻设置层验证](global-overlay-verification.md)。统一列宽、互斥高亮、Description和固定首行的历史阶段见[界面修订](settings-feedback.md)。色板、紧凑颜色行和公共动作API的上一阶段证据见[色板和业务动作验证](color-picker-actions.md)。HostUtilities业务接入交给其Agent，完整任务见[双界面接入提示词](hostutilities-integration-prompt.md)。
 

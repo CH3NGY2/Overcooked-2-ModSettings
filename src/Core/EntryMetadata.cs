@@ -10,13 +10,14 @@ namespace OC2ModSettings
         internal string Name, Category, Description;
         internal bool Hidden, Advanced, ReadOnly, Percent, HideDefault;
         internal int Order;
+        internal int? CategoryOrder;
         internal Func<object, string> Format;
         internal Func<string, object> Parse;
         internal bool SameAs(EntryMetadata other)
         {
             return Name == other.Name && Category == other.Category && Description == other.Description
                 && Hidden == other.Hidden && Advanced == other.Advanced && ReadOnly == other.ReadOnly
-                && Percent == other.Percent && HideDefault == other.HideDefault && Order == other.Order
+                && Percent == other.Percent && HideDefault == other.HideDefault && Order == other.Order && CategoryOrder == other.CategoryOrder
                 && Equals(Format, other.Format) && Equals(Parse, other.Parse);
         }
 
@@ -49,6 +50,7 @@ namespace OC2ModSettings
                 case "ShowRangeAsPercent": Percent = (bool)value; break;
                 case "HideDefaultButton": HideDefault = (bool)value; break;
                 case "Order": Order = (int)value; break;
+                case "CategoryOrder": CategoryOrder = (int)value; break;
                 case "ObjToStr": Format = value as Func<object, string>; break;
                 case "StrToObj": Parse = value as Func<string, object>; break;
             }

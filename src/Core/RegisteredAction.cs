@@ -8,6 +8,7 @@ namespace OC2ModSettings
     {
         internal string Owner, Id, Name, Description, Category;
         internal int Order;
+        internal int? CategoryOrder;
         internal bool ClosePage;
         internal ConfigEntryBase Entry;
         internal Action Execute;
@@ -26,6 +27,7 @@ namespace OC2ModSettings
             return new RegisteredAction { Owner = owner, Id = id, Name = (string)name, Execute = (Action)execute,
                 Description = Optional(descriptor, "Description", ""), Category = Optional(descriptor, "Category", "General"),
                 Order = Optional(descriptor, "Order", 0), ClosePage = Optional(descriptor, "ClosePage", false),
+                CategoryOrder = Optional<int?>(descriptor, "CategoryOrder", null),
                 Entry = Optional<ConfigEntryBase>(descriptor, "Entry", null), CanExecute = Optional<Func<bool>>(descriptor, "CanExecute", null) };
         }
         private static T Optional<T>(IDictionary<string, object> values, string key, T fallback)
@@ -36,6 +38,6 @@ namespace OC2ModSettings
             return (T)value;
         }
         internal EntryMetadata Metadata()
-        { return new EntryMetadata { Name = Name, Description = Description, Category = Category, Order = Order, HideDefault = true }; }
+        { return new EntryMetadata { Name = Name, Description = Description, Category = Category, CategoryOrder = CategoryOrder, Order = Order, HideDefault = true }; }
     }
 }

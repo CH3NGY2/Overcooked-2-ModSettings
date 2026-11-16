@@ -89,13 +89,7 @@ namespace OC2ModSettings
                 }
                 foreach (SettingRow row in mod.Rows) row.Actions.Sort(delegate(RegisteredAction a, RegisteredAction b)
                 { int c = b.Order.CompareTo(a.Order); return c == 0 ? StringComparer.Ordinal.Compare(a.Id, b.Id) : c; });
-                mod.Rows.Sort(delegate(SettingRow a, SettingRow b)
-                {
-                    int c = StringComparer.CurrentCultureIgnoreCase.Compare(a.Metadata.Category, b.Metadata.Category);
-                    if (c == 0) c = b.Metadata.Order.CompareTo(a.Metadata.Order);
-                    if (c == 0) c = StringComparer.CurrentCultureIgnoreCase.Compare(a.Metadata.Name, b.Metadata.Name);
-                    return c == 0 ? StringComparer.Ordinal.Compare(a.Identity, b.Identity) : c;
-                });
+                CategorySort.Sort(mod.Rows);
                 if (mod.Rows.Count > 0) result.Add(mod);
             }
             foreach (ConfigFile old in new List<ConfigFile>(observed))

@@ -199,6 +199,12 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         CheckRaycast(page.Right.Content.Find("Setting_Types_boolean/Toggle").GetComponent<T17Button>(), page.Domain, "setting toggle is topmost selectable");
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-" + fixtureCount + "-mods.png"));
         WriteGeometry(page);
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-modSettingsTextEditingOnly") >= 0)
+        {
+            IEnumerator textOnly = VerifyTextSelection(page); while (textOnly.MoveNext()) yield return textOnly.Current;
+            IEnumerator sortOnly = VerifyCategoryOrder(page); while (sortOnly.MoveNext()) yield return sortOnly.Current;
+            File.WriteAllText(Path.Combine(output, "result.txt"), "PASS: " + assertions + " actual Unity text editing/category assertions"); yield break;
+        }
         VerifyLayout(page);
         yield return new WaitForEndOfFrame();
         IEnumerator clipping = VerifyTextClipping(page); while (clipping.MoveNext()) yield return clipping.Current;
@@ -211,6 +217,8 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         if (fixtureCount > 1) { IEnumerator interactions = VerifyInteractions(page); while (interactions.MoveNext()) yield return interactions.Current; }
         IEnumerator types = VerifyTypeEditors(page); while (types.MoveNext()) yield return types.Current;
         IEnumerator immediate = VerifyImmediateEditing(page); while (immediate.MoveNext()) yield return immediate.Current;
+        IEnumerator selection = VerifyTextSelection(page); while (selection.MoveNext()) yield return selection.Current;
+        IEnumerator categories = VerifyCategoryOrder(page); while (categories.MoveNext()) yield return categories.Current;
         IEnumerator colors = VerifyColorPicker(page); while (colors.MoveNext()) yield return colors.Current;
         IEnumerator actions = VerifyActions(page); while (actions.MoveNext()) yield return actions.Current;
         IEnumerator keys = VerifyKeyEditors(page); while (keys.MoveNext()) yield return keys.Current;

@@ -4,7 +4,7 @@ using System.IO;
 using BepInEx.Configuration;
 using OC2ModSettings;
 
-internal static class CoreTests
+internal static partial class CoreTests
 {
     private static int assertions;
     private static void Check(bool value, string label) { assertions++; if (!value) throw new Exception(label); }
@@ -84,6 +84,7 @@ internal static class CoreTests
                 mods.Remove(host); mods.Sort(pins.Compare);
                 Check(mods[0] == normal && mods[1] == pinned, "absent HostUtilities creates no placeholder and pinned names remain sorted");
             }
+            VerifyCategoryOrder(root);
             Console.WriteLine("PASS: " + assertions + " core assertions"); return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }

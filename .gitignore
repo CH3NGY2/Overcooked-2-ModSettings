@@ -1,0 +1,9 @@
+.*
+!.gitignore
+!.github/
+bin/
+obj/
+*.user
+*.dll
+*.pdb
+*.zip

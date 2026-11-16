@@ -1,6 +1,7 @@
 # 色板与公共业务动作验证
 
 日期2026-11-16。GUID仍为`com.ch3ngyz.plugin.overcooked2.modsettings`，插件1.0.0、API v1。
+本文保留色板/动作阶段的产物和验证快照；后续统一列宽、配色/互斥高亮、Description及固定首行见[当前界面修订](settings-feedback.md)。下文“最终”“当前”均指本阶段当时状态。
 本轮在已有打开复用/分帧构建、24/32/40/49%分档布局及“改键”文案基础上实施用户选定的色板弹层，增加业务按钮公共契约。HostUtilities源码由其Agent修改，本仓库提供[完整接入提示词](hostutilities-integration-prompt.md)。
 
 实现与测试本地提交：`97073cb 实现颜色色板弹层与独立及行旁业务按钮`。

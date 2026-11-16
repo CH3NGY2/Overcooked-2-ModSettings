@@ -2,7 +2,7 @@
 
 验证日期：2026-11-16。生产编译、桌面边界、真实 Unity 内脚本输入与物理设备/联机分别记录。
 
-最新色板、紧凑颜色行、公共动作API、消费者示例、产物哈希与真实Unity证据见[色板和业务动作验证](color-picker-actions.md)。HostUtilities业务接入交给其Agent，完整任务见[双界面接入提示词](hostutilities-integration-prompt.md)。
+最新统一列宽、配色/互斥高亮、Description和固定首行验证见[当前界面修订](settings-feedback.md)。色板、紧凑颜色行和公共动作API的上一阶段证据见[色板和业务动作验证](color-picker-actions.md)。HostUtilities业务接入交给其Agent，完整任务见[双界面接入提示词](hostutilities-integration-prompt.md)。
 
 打开卡顿优化的起因与前后测量见[打开性能记录](opening-performance.md)；分档布局、改键文案、输入背景及该阶段381项Unity脚本回归见[配置行验证](responsive-layout.md)。
 以下实现、产物、共享服务矩阵和截图均保留为色板实施前的历史快照，不将其断言数计入本轮回归，也不把旧RGBA布局或旧DLL哈希当作当前产物。

@@ -2,11 +2,12 @@
 
 验证日期：2026-11-16。生产编译、桌面边界、真实 Unity 内脚本输入与物理设备/联机分别记录。
 
-打开卡顿优化的测量、当前回归、失败证据和边界见[打开性能记录](opening-performance.md)。
-最新分档布局、改键文案、输入背景与跨场景的381项Unity脚本回归见[配置行验证](responsive-layout.md)，按钮接入调查见[HostUtilities业务按钮](hostutilities-actions.md)。
-以下共享服务矩阵保留为此前历史证据，不将其断言数计入本轮回归。
+最新色板、紧凑颜色行、公共动作API、消费者示例、产物哈希与真实Unity证据见[色板和业务动作验证](color-picker-actions.md)。HostUtilities业务接入交给其Agent，完整任务见[双界面接入提示词](hostutilities-integration-prompt.md)。
 
-## 当前实现与产物
+打开卡顿优化的起因与前后测量见[打开性能记录](opening-performance.md)；分档布局、改键文案、输入背景及该阶段381项Unity脚本回归见[配置行验证](responsive-layout.md)。
+以下实现、产物、共享服务矩阵和截图均保留为色板实施前的历史快照，不将其断言数计入本轮回归，也不把旧RGBA布局或旧DLL哈希当作当前产物。
+
+## 历史实现与产物
 
 - 公共 GUID：`com.ch3ngyz.plugin.overcooked2.modsettings`；生产版本 `1.0.0` / `1.0.0.0`。
 - 产物：`bin/Release/OC2ModSettings.dll`，SHA256 `74B891B416AD10D702AFDE1E7343654A36F47FB631F16277EE4F2C1EF328F2E4`。
@@ -22,7 +23,7 @@
 - 体验优化参考仓未修改。其四个图钉 SVG/PNG 保持逐字节相同；新增开关资源单独记录来源和 Apache-2.0 许可证。
 - 测试只临时安装，结束后恢复原有 DLL/配置。当前构建没有正式部署，安装升级需要重启。
 
-## 编译、桌面与模板
+## 历史编译、桌面与模板
 
 ```powershell
 & .\scripts\test.ps1
@@ -39,7 +40,7 @@
 技能 frontmatter、Markdown引用、模板语法、原生弹窗模板双命名空间编译与61项模板检查另行验证；
 修改仅限 `E:\code\Agents\magpie-skills\bepinex-mono-modding`，不改 Library/Agents 安装副本。
 
-## 当前真实 Unity 矩阵
+## 历史真实 Unity 矩阵
 
 ```powershell
 & .\scripts\test-unity.ps1 -WithoutFastInit -WithGameplay -FixtureCount 30
@@ -95,7 +96,7 @@ KeyCode成功捕获用生产Update调用的AcceptKey路径，候选选择用原�
 大厅用独立scene-root overlay画布；厨房打开前只清理已释放的suppressor，保留其他活跃所有者。
 测试沙箱路径统一正斜杠，避免PCSaveManager.SaveFile按“/”截目录时出现负length；未修改原SaveFile。
 
-## 当前截图与几何
+## 历史截图与几何
 
 已经实际打开查看：
 

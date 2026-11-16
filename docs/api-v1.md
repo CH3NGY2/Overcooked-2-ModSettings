@@ -35,6 +35,7 @@ BepInEx 选择最高公共版本，同版本候选必须拥有相同实现；升
 | `RegisterConfigV1(string ownerGuid, string displayName, string description, ConfigFile config)` | `IDisposable`，覆盖该 GUID 的显示信息和配置来源 |
 | `ConfigureEntryV1(ConfigEntryBase entry, IDictionary<string,object> metadata)` | `IDisposable`，覆盖配置项显示信息 |
 | `RegisterRendererV1(ConfigEntryBase entry, IDictionary<string,object> protocol)` | `IDisposable`，注册原生控件工厂 |
+| `RegisterActionV1(string ownerGuid, string actionId, IDictionary<string,object> descriptor)` | `IDisposable`，注册独立动作或配置项旁按钮；可选能力，消费者应探测此方法 |
 | `RefreshV1()` | 使目录和编辑器重建，读取当前内存配置，不做磁盘 Reload |
 
 注册表并发安全；注册/释放只标记变化，UI 在 Unity 主线程重建。消费者的 Unity 控件/委托必须在主线程操作。元数据和协议字典在注册时复制；需更新时重新注册。相同键后注册替换旧注册；旧租约释放不能删除新注册。当前租约释放后回归默认发现，不恢复更早已被替换的注册。插件结束时释放自己的租约。
@@ -43,11 +44,44 @@ BepInEx 选择最高公共版本，同版本候选必须拥有相同实现；升
 
 同时识别跨程序集复制的 `ConfigurationManagerAttributes` 公共字段：`DispName`、`Category`、`Description`、`Browsable`、`IsAdvanced`、`ReadOnly`、`ShowRangeAsPercent`、`HideDefaultButton`、`Order`、`ObjToStr`、`StrToObj`。覆盖字典使用同名键。布尔值用 `bool`，Order 用 `int`，转换器分别为 `Func<object,string>`、`Func<string,object>`。
 
-自动支持 bool、string、有符号/无符号整数、float/double/decimal、范围和百分比、候选值、枚举及 Flags、KeyCode、KeyboardShortcut、Color RGBA/Hex/预览、Vector2/3/4、Quaternion、Rect。自定义类型有可靠 TOML 或成对格式/解析转换器时使用文本编辑，否则显示只读原因。任意 IMGUI CustomDrawer 不会被调用或自动转为原生 UI。
+自动支持 bool、string、有符号/无符号整数、float/double/decimal、范围和百分比、候选值、枚举及 Flags、KeyCode、KeyboardShortcut、Color色板/Hex/透明预览、Vector2/3/4、Quaternion、Rect。自定义类型有可靠 TOML 或成对格式/解析转换器时使用文本编辑，否则显示只读原因。任意 IMGUI CustomDrawer 不会被调用或自动转为原生 UI。
 
 KeyCode 提供单键下拉列表及同行“改键”按钮：下拉按 KeyCode 数值去重、过滤 AcceptableValues，包含 None；“改键”变为“请按键”，捕获后直接提交、更新左侧值并释放输入。KeyCode 不存组合键，KeyboardShortcut 分开显示当前值和“改键”按钮，并保留组合捕获弹层。取消、切页、关闭、外部禁用和销毁均释放本行捕获；全局反引号开关优先。
 
-内置行名称按实际字形选择24%/32%/40%/49%宽度，超长换行增高；名称与操作区间隔整行2%，操作区内部间隔为其宽度的2%。开关、改键、恢复默认和滑条精确输入共用操作区24%的单元；其余输入/下拉/滑条平分或填满余量。原生自定义编辑器仍自行安排其容器，现有host协议不变。独立按钮/内置编辑器旁附加按钮目前没有专用注册方法，调查及尚未实现的建议见[按钮接入调查](hostutilities-actions.md)。
+内置行名称按实际字形选择24%/32%/40%/49%宽度，超长换行增高；名称与操作区间隔整行2%，操作区内部间隔为其宽度的2%。开关、改键、恢复默认和滑条精确输入共用操作区24%的单元；其余输入/下拉/滑条平分或填满余量。开关图标保持64×64。原生自定义编辑器仍自行安排其容器，现有host协议不变。
+
+Color行保留Hex、棋盘颜色预览和“选色”按钮。弹层有二维饱和度/明度色板、彩虹色相条、A透明度条、0–1透明度精确框及Hex；支持有/无 `#` 的6/8位Hex（6位视为不透明）。合法文本立即保存，拖动预览、松手保存，方向键调节滑条后确认保存；色板先确认进入方向编辑，再确认保存。返回、框外点击、关闭和外部禁用会丢弃未保存拖动，保留已经保存的修改。外部值变化不覆盖拖动，取消后读取最新实际值。色板和渐变使用网格，不为每次拖动创建贴图。
+
+## 业务按钮
+
+`RegisterActionV1` 与配置、renderer使用相同目录及租约替换规则；不必创建假的bool配置或重写内置输入框。描述字段如下：
+
+| 键 | 类型与含义 |
+|---|---|
+| `Version` | 必填 `int` 1 |
+| `DisplayName` | 必填非空 `string`，按钮及独立行名称 |
+| `Execute` | 必填 `Action`，Unity主线程业务回调 |
+| `Description` | 可选 `string`，说明/搜索 |
+| `Category` | 可选 `string`，独立行分类，默认 `General` |
+| `Order` | 可选 `int`，默认0；独立行在分类内降序，同序按名称及稳定ID；附加按钮在原行内降序，同序按稳定ID |
+| `Entry` | 可选 `ConfigEntryBase`，同一owner配置目录中的原配置项；缺省时为独立行，提供时为行旁按钮 |
+| `CanExecute` | 可选 `Func<bool>`，主线程约每0.2秒及点击前检查，返回false禁用；应轻量、无I/O |
+| `ClosePage` | 可选 `bool`，默认false；true时先经原生Hide释放公共页菜单、弹层、编辑和玩家输入，再同步执行回调 |
+
+ownerGuid/actionId须非空且不含换行。字典在注册时复制，更新文案/状态协议需重新注册；可变业务状态可由CanExecute读取，不需每帧重注册。只有动作的owner也出现在MOD目录；已加载插件/显式RegisterConfig提供显示信息，未知owner回退显示GUID。附加动作只显示在其原配置项可见时，跟随原项的分类/高级项规则；搜索附加按钮名称或说明也能找到原配置行。
+
+字符串/下拉等普通行的第一个附加按钮位于原编辑器后、恢复默认前，宽度同开关/默认按钮；更多按钮或复合编辑器的按钮在操作区续行，每行最多3个，间隔仍为操作区2%。自定义renderer的附加按钮在其容器下方，动态SetHeight保留动作空间。附加动作不会替换消费者原配置项或CustomDrawer元数据。
+
+动作不参加保存或恢复默认。点击前确认注册仍为当前版本，替换/释放后的旧按钮不能执行；Execute/CanExecute异常隔离并记录在公共服务日志，打开的页面显示错误。ClosePage回调异常记录日志，页已关闭时错误要在下次打开前查看日志；回调自身打开的业务弹窗由消费者负责释放。ClosePage是关闭当前公共页，不负责隐藏第三方IMGUI窗口。业务若已有重入保护，Execute继续调用原入口，不在UI复制一套判断。
+
+这是API v1的新增可选方法，不能仅凭 `GetApiVersionV1()==1` 或 `GetVersionV1()=="1.0.0"` 假定存在。通过 `GetMethod("RegisterActionV1", …)` 缓存能力探测，旧版缺方法时跳过动作注册，已有功能照常。完整反射示例见 [ModSettingsClient](../examples/ModSettingsClient.cs)，双界面接入见 [HostUtilities提示词](hostutilities-integration-prompt.md)。
+
+```csharp
+IDisposable lease = client.Action(ownerGuid, "open-website", new Dictionary<string, object> {
+    { "Version", 1 }, { "DisplayName", "改名网页" }, { "Entry", playerName },
+    { "ClosePage", true }, { "Execute", new Action(OpenPlayerNameWebsite) }
+});
+```
 
 ## 原生编辑器
 

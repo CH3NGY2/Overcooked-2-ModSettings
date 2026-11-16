@@ -13,9 +13,15 @@
 <EmbeddedResource Include="assets\icons\pin-filled.png">
   <LogicalName>OC2ModSettings.Assets.PinFilled.png</LogicalName>
 </EmbeddedResource>
+<EmbeddedResource Include="assets\icons\toggle-on.png">
+  <LogicalName>OC2ModSettings.Assets.ToggleOn.png</LogicalName>
+</EmbeddedResource>
+<EmbeddedResource Include="assets\icons\toggle-off.png">
+  <LogicalName>OC2ModSettings.Assets.ToggleOff.png</LogicalName>
+</EmbeddedResource>
 ```
 
-资源从当选服务类型的程序集加载，不从消费方或游戏目录猜测。图标沿用只读参考项目 `Overcooked-2-DIYLevel-ExperienceOptimization/assets/icons` 的原有资源，SVG 一并保留以便维护。完整游戏引用见项目文件。仅通过反射消费 API 的 MOD 无需复制源码或资源。
+资源从当选服务类型的程序集加载，不从消费方或游戏目录猜测。图钉沿用只读参考项目 `Overcooked-2-DIYLevel-ExperienceOptimization/assets/icons` 的原有资源；开关来自 xicons 的 Material SVG，原始 SVG、生成的透明 PNG 及许可证见 [图标说明](../assets/icons/README.md)。Unity 2017 使用嵌入 PNG，运行时无需 SVG 解析器或网络。完整游戏引用见项目文件。仅通过反射消费 API 的 MOD 无需复制源码或资源。
 
 BepInEx 选择最高公共版本，同版本候选必须拥有相同实现；升级重启生效。失败候选不会自动回退到已跳过旧版，需移除失败副本后重启。公共服务仅安装自己的明确补丁，宿主不应对包含公共源码的程序集调用 PatchAll。
 
@@ -39,6 +45,8 @@ BepInEx 选择最高公共版本，同版本候选必须拥有相同实现；升
 
 自动支持 bool、string、有符号/无符号整数、float/double/decimal、范围和百分比、候选值、枚举及 Flags、KeyCode、KeyboardShortcut、Color RGBA/Hex/预览、Vector2/3/4、Quaternion、Rect。自定义类型有可靠 TOML 或成对格式/解析转换器时使用文本编辑，否则显示只读原因。任意 IMGUI CustomDrawer 不会被调用或自动转为原生 UI。
 
+KeyCode 提供单键下拉列表及同行“改建”按钮：下拉按 KeyCode 数值去重、过滤 AcceptableValues，包含 None；“改建”变为“请按键”，捕获后直接提交、更新左侧值并释放输入。KeyCode 不存组合键，KeyboardShortcut 保留组合捕获弹层。取消、切页、关闭、外部禁用和销毁均释放本行捕获；全局反引号开关优先。
+
 ## 原生编辑器
 
 协议字典必须含 `Version=1` 与：
@@ -60,6 +68,6 @@ Func<RectTransform, ConfigEntryBase, IDictionary<string, object>, IDisposable> C
 | `Choose` | `Action<string,string[],Action<int>>`；公共页面拥有的候选弹层 |
 | `CaptureInput` | `Func<IDisposable>`；临时抑制当前输入域，行取消/销毁兜底释放 |
 
-实例回调：`Refresh:Action` 只回读配置；`Cancel:Action` 撤销预览且抑制失焦提交；`Commit:Func<bool>` 验证并提交，返回是否成功；`HasPending:Func<bool>` 报告未确认状态。确认按钮调用 Commit，切页、关闭和返回调用 Cancel，配置事件仅触发主线程 Refresh。构建期间登记所有子控件，避免背景导航和滚动抢焦点。弹层必须经 host.Choose 管理。
+实例回调：`Refresh:Action` 只回读配置；`Cancel:Action` 撤销未保存预览/非法草稿，不回滚已保存修改；`HasPending:Func<bool>` 报告正在编辑/未保存预览。页面不创建确认按钮，自定义编辑器在有效输入/开关变化或滑条松手时自行调用 host.Commit。`Commit:Func<bool>` 为已有 v1 接入保留接受，页面不通过按钮调用它。切页、关闭和返回调用 Cancel，配置事件仅触发主线程 Refresh。构建期间登记所有子控件，避免背景导航和滚动抢焦点。弹层必须经 host.Choose 管理。
 
-`Commit` 保持 ConfigFile.SaveOnConfigSet；自动保存关闭时每次用户确认补一次 Save。setter/自动保存异常可能发生在内存值改变之后，结果 ActualValue 才是权威状态。失败不得声称旧值已恢复，也不得反向写入做假回滚。
+`Commit` 保持 ConfigFile.SaveOnConfigSet；自动保存关闭时每次有效提交补一次 Save。setter/自动保存异常可能发生在内存值改变之后，结果 ActualValue 才是权威状态。失败不得声称旧值已恢复，也不得反向写入做假回滚。内置文本编辑器每次有效变化提交；非法中间值只标红，不覆盖已保存配置。滑条拖动只预览，松手提交，方向键调整后原生确认提交。

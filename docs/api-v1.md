@@ -45,7 +45,9 @@ BepInEx 选择最高公共版本，同版本候选必须拥有相同实现；升
 
 自动支持 bool、string、有符号/无符号整数、float/double/decimal、范围和百分比、候选值、枚举及 Flags、KeyCode、KeyboardShortcut、Color RGBA/Hex/预览、Vector2/3/4、Quaternion、Rect。自定义类型有可靠 TOML 或成对格式/解析转换器时使用文本编辑，否则显示只读原因。任意 IMGUI CustomDrawer 不会被调用或自动转为原生 UI。
 
-KeyCode 提供单键下拉列表及同行“改建”按钮：下拉按 KeyCode 数值去重、过滤 AcceptableValues，包含 None；“改建”变为“请按键”，捕获后直接提交、更新左侧值并释放输入。KeyCode 不存组合键，KeyboardShortcut 保留组合捕获弹层。取消、切页、关闭、外部禁用和销毁均释放本行捕获；全局反引号开关优先。
+KeyCode 提供单键下拉列表及同行“改键”按钮：下拉按 KeyCode 数值去重、过滤 AcceptableValues，包含 None；“改键”变为“请按键”，捕获后直接提交、更新左侧值并释放输入。KeyCode 不存组合键，KeyboardShortcut 分开显示当前值和“改键”按钮，并保留组合捕获弹层。取消、切页、关闭、外部禁用和销毁均释放本行捕获；全局反引号开关优先。
+
+内置行名称按实际字形选择24%/32%/40%/49%宽度，超长换行增高；名称与操作区间隔整行2%，操作区内部间隔为其宽度的2%。开关、改键、恢复默认和滑条精确输入共用操作区24%的单元；其余输入/下拉/滑条平分或填满余量。原生自定义编辑器仍自行安排其容器，现有host协议不变。独立按钮/内置编辑器旁附加按钮目前没有专用注册方法，调查及尚未实现的建议见[按钮接入调查](hostutilities-actions.md)。
 
 ## 原生编辑器
 

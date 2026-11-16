@@ -33,8 +33,7 @@ namespace OC2ModSettings
             NativeUi.Backer(editor.Root, new Color(1, 1, 1, .08f)).raycastTarget = false;
             RectTransform name = NativeUi.Rect(editor.Root, "Name", new Vector2(.01f, .08f), new Vector2(.32f, .92f));
             T17Text label = NativeUi.Text(page.TextTemplate, name, "Text", row.Metadata.Name, 22);
-            label.color = new Color(.10f, .20f, .27f); label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 16; label.resizeTextMaxSize = 22;
+            label.color = new Color(.10f, .20f, .27f); label.resizeTextForBestFit = false;
             if (page.Catalog.Renderers.TryGet(row.Entry, out editor.renderer) && !row.Metadata.ReadOnly)
                 editor.BuildCustom();
             else if (!ValueCodec.Editable(row)) editor.ReadOnly();
@@ -53,7 +52,7 @@ namespace OC2ModSettings
             rect.offsetMin = new Vector2(3, 2); rect.offsetMax = new Vector2(-3, -2);
             button.SetEventSystem(page.Domain); Controls.Add(button);
             foreach (T17Text labelText in button.GetComponentsInChildren<T17Text>(true))
-            { labelText.resizeTextForBestFit = true; labelText.resizeTextMinSize = 14; labelText.resizeTextMaxSize = 22; }
+            { labelText.resizeTextForBestFit = true; labelText.resizeTextMinSize = 12; labelText.resizeTextMaxSize = 22; }
             return button;
         }
         private void ReadOnly()
@@ -76,8 +75,9 @@ namespace OC2ModSettings
             else if (type == typeof(KeyCode)) BuildKeyCode();
             else if (type == typeof(KeyboardShortcut))
             {
-                T17Button key = Button("Capture", "", 0, .80f, delegate { page.Overlay.Capture(Row.Metadata.Name, type == typeof(KeyboardShortcut), Commit); });
-                valueLabel = key.GetComponentInChildren<T17Text>(true);
+                Button("Capture", Texts.Rebind, 0, .80f, delegate { page.Overlay.Capture(Row.Metadata.Name, true, Commit); });
+                valueLabel = NativeUi.Text(page.TextTemplate, NativeUi.Rect(Root, "ShortcutValue", Vector2.zero, Vector2.one), "Text", "", 22);
+                valueLabel.color = new Color(.10f, .20f, .27f);
             }
             else if (type.IsEnum || Choices() != null)
             {

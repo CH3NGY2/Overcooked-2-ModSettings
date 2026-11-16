@@ -50,7 +50,7 @@ public sealed partial class ModSettingsUnityTests
             if (row == null) continue;
             Rect label = BoundsIn(row.Find("Name") as RectTransform, row);
             string path = key == "boolean" ? "Toggle" : key == "choice" ? "Dropdown" : key == "shortcut" ? "Capture" : key == "enum" ? "KeyList" : "ExactValue";
-            Rect editor = BoundsIn(row.Find(path) as RectTransform, row);
+            Rect editor = BoundsIn(row.Find(key == "shortcut" ? "ShortcutValue" : path) as RectTransform, row);
             Check(row.rect.height <= 72 && editor.xMin - label.xMax >= 8
                 && Mathf.Abs(editor.center.y - label.center.y) <= 3, key + ": compact name and editor share one row without overlap");
             Check(row.Find("Confirm") == null && row.Find("ComponentConfirm") == null && row.Find("CustomConfirm") == null,

@@ -15,7 +15,7 @@ namespace OC2ModSettings
         internal static string Confirm { get { return Pick("确认", "Confirm"); } }
         internal static string Cancel { get { return Pick("取消", "Cancel"); } }
         internal static string Clear { get { return Pick("清空", "Clear"); } }
-        internal static string Rebind { get { return Pick("改建", "Rebind"); } }
+        internal static string Rebind { get { return Pick("改键", "Rebind"); } }
         internal static string PressKey { get { return Pick("请按键", "Press a key"); } }
         internal static string Close { get { return Pick("关闭", "Close"); } }
         internal static string Refresh { get { return Pick("刷新", "Refresh"); } }

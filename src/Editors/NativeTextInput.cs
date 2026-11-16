@@ -23,12 +23,19 @@ namespace OC2ModSettings
         private IMECompositionMode previousIme;
         internal static NativeTextInput Create(NativePage page, Transform parent, string name, string value, string hint, Action<string> confirmed)
         {
-            RectTransform rect = NativeUi.Rect(parent, name, Vector2.zero, Vector2.one);
-            Image image = NativeUi.Backer(rect, new Color(1, 1, 1, .92f));
+            // Preserve the native button sprites and backer for inputs and the fixed search field.
+            T17Button template = NativeUi.CloneButton(page.ButtonTemplate, parent, name, "", delegate { });
+            RectTransform rect = template.GetComponent<RectTransform>();
+            Graphic graphic = template.targetGraphic; ColorBlock colors = template.colors;
+            T17Text text = template.GetComponentInChildren<T17Text>(true);
+            UnityEngine.Object.DestroyImmediate(template);
             NativeTextInput input = rect.gameObject.AddComponent<NativeTextInput>();
-            input.targetGraphic = image; input.transition = Transition.ColorTint;
+            input.targetGraphic = graphic; input.colors = colors; input.transition = Transition.ColorTint;
             input.Value = value; input.placeholder = hint; input.commit = confirmed;
-            input.label = NativeUi.Text(page.TextTemplate, rect, "Text", "", 22); input.label.color = new Color(.12f, .17f, .22f);
+            input.label = text == null ? NativeUi.Text(page.TextTemplate, rect, "Text", "", 22) : text;
+            input.label.name = "Text"; input.label.alignment = TextAnchor.MiddleLeft;
+            input.label.resizeTextForBestFit = true; input.label.resizeTextMinSize = 12; input.label.resizeTextMaxSize = 22;
+            input.label.color = Color.white;
             input.SetEventSystem(page.Domain); input.onClick.AddListener(input.Begin);
             input.RefreshLabel(); return input;
         }
@@ -103,8 +110,8 @@ namespace OC2ModSettings
         {
             if (label == null) return;
             string value = IsEditing ? draft.Insert(caret, "│" + Input.compositionString) : (string.IsNullOrEmpty(Value) ? placeholder : Value);
-            label.color = Invalid ? new Color(.7f, .08f, .05f)
-                : selectAll && IsEditing ? new Color(.05f, .35f, .7f) : new Color(.12f, .17f, .22f);
+            label.color = Invalid ? new Color(1, .55f, .46f)
+                : selectAll && IsEditing ? new Color(.52f, .88f, 1) : new Color(.94f, .97f, 1);
             label.m_NonLocalizedKeyboardText = ""; label.SetNonLocalizedText(value ?? "");
         }
     }

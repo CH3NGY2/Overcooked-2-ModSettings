@@ -56,6 +56,17 @@ internal static class CoreTests
             Check(rejected, "NaN rejected");
             Check(!ConfigCommit.Apply(floating, double.PositiveInfinity).Success && (double)floating.Entry.BoxedValue == .5, "direct custom commit rejects non-finite value");
             Check(ValueCodec.Format(longRow, long.MaxValue) == "9223372036854775807", "no precision loss from float conversion");
+            Dictionary<string, object> actionSpec = new Dictionary<string, object> { { "Version", 1 }, { "DisplayName", "Business" }, { "Execute", new Action(delegate { }) } };
+            RegisteredAction action = RegisteredAction.Read("owner", "action", actionSpec);
+            actionSpec["DisplayName"] = "mutated";
+            Check(action.Name == "Business" && action.Entry == null && action.Metadata().HideDefault, "actions copy descriptors and require no config entry");
+            SettingRow actionRow = new SettingRow { Action = action, Metadata = action.Metadata() };
+            Check(!ValueCodec.Editable(actionRow) && !ConfigCommit.Apply(actionRow, true).Success, "business rows cannot be parsed or committed as configuration");
+            rejected = false; try { RegisteredAction.Read("owner", "bad\nid", actionSpec); } catch (ArgumentException) { rejected = true; }
+            Check(rejected, "action IDs cannot collide through separator injection");
+            actionSpec["CanExecute"] = "invalid";
+            rejected = false; try { RegisteredAction.Read("owner", "action", actionSpec); } catch (ArgumentException) { rejected = true; }
+            Check(rejected, "action contract rejects incorrectly typed optional callbacks");
             Console.WriteLine("PASS: " + assertions + " core assertions"); return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }

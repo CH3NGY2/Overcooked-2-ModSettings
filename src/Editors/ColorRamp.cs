@@ -7,6 +7,7 @@ namespace OC2ModSettings
     internal sealed class ColorRamp : MaskableGraphic
     {
         private Color low, high;
+        internal bool Rainbow;
         internal void SetColors(Color from, Color to)
         { low = from; high = to; SetVerticesDirty(); }
         protected override void OnPopulateMesh(VertexHelper mesh)
@@ -20,7 +21,8 @@ namespace OC2ModSettings
                     Color checker = (x / 2 + y) % 2 == 0 ? new Color(.80f, .83f, .85f) : new Color(.37f, .43f, .47f);
                     Rect cell = new Rect(bounds.xMin + bounds.width * start, bounds.yMin + bounds.height * y / 2, bounds.width / 32, bounds.height / 2);
                     Quad(mesh, cell, checker, checker);
-                    Quad(mesh, cell, Color.Lerp(low, high, start), Color.Lerp(low, high, end));
+                    Quad(mesh, cell, Rainbow ? Color.HSVToRGB(start, 1, 1) : Color.Lerp(low, high, start),
+                        Rainbow ? Color.HSVToRGB(end, 1, 1) : Color.Lerp(low, high, end));
                 }
             }
         }

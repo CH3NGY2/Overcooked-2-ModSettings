@@ -72,7 +72,7 @@ public sealed partial class ModSettingsUnityTests
         ExecuteEvents.Execute(key.gameObject, new BaseEventData(page.Domain), ExecuteEvents.submitHandler);
         yield return null; Check(page.Domain.IsDisabled(), "key capture suppresses underlying input");
         page.Overlay.Close(); Check(!page.Domain.IsDisabled(), "key capture close releases input suppression");
-        Check(page.Right.Content.Find("Setting_Types_color").Find("ColorPreview") != null, "RGBA and hex color preview exists");
+        Check(page.Right.Content.Find("Setting_Types_color").Find("ColorPreview") != null, "compact hex color preview exists");
         Check(page.Right.Content.Find("Setting_Types_vector3").GetComponentsInChildren<NativeTextInput>().Length == 3, "vector3 has three exact components");
     }
 }

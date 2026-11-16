@@ -13,6 +13,7 @@ namespace OC2ModSettings
         internal readonly LeaseTable<string, Registration> Registrations;
         internal readonly LeaseTable<ConfigEntryBase, IDictionary<string, object>> Metadata;
         internal readonly LeaseTable<ConfigEntryBase, IDictionary<string, object>> Renderers;
+        internal readonly LeaseTable<string, RegisteredAction> Actions;
         private readonly HashSet<ConfigFile> observed = new HashSet<ConfigFile>();
         private int dirty = 1;
         private int revision;
@@ -22,6 +23,7 @@ namespace OC2ModSettings
             Registrations = new LeaseTable<string, Registration>(Invalidate);
             Metadata = new LeaseTable<ConfigEntryBase, IDictionary<string, object>>(Invalidate);
             Renderers = new LeaseTable<ConfigEntryBase, IDictionary<string, object>>(Invalidate);
+            Actions = new LeaseTable<string, RegisteredAction>(Invalidate);
         }
         internal void Invalidate() { Interlocked.Increment(ref revision); MarkDirty(); }
         internal void MarkDirty() { Interlocked.Exchange(ref dirty, 1); }
@@ -44,17 +46,27 @@ namespace OC2ModSettings
                 Registration registration;
                 if (Registrations.TryGet(key, out registration)) sources[key] = registration;
             }
+            List<RegisteredAction> actions = new List<RegisteredAction>();
+            foreach (string key in Actions.Keys)
+            {
+                RegisteredAction action;
+                if (!Actions.TryGet(key, out action)) continue;
+                actions.Add(action);
+                if (!sources.ContainsKey(action.Owner)) sources[action.Owner] = new Registration { Name = action.Owner };
+            }
             List<ModConfig> result = new List<ModConfig>();
             HashSet<ConfigFile> used = new HashSet<ConfigFile>();
             foreach (KeyValuePair<string, Registration> pair in sources)
             {
-                if (pair.Value.File == null) continue;
                 ConfigFile file = pair.Value.File;
-                used.Add(file);
-                if (observed.Add(file)) { file.SettingChanged += Changed; file.ConfigReloaded += Reloaded; }
+                if (file != null)
+                {
+                    used.Add(file);
+                    if (observed.Add(file)) { file.SettingChanged += Changed; file.ConfigReloaded += Reloaded; }
+                }
                 ModConfig mod = new ModConfig { Guid = pair.Key, Name = pair.Value.Name, Description = pair.Value.Description };
                 // Keys is a loader-provided locked snapshot, unlike its enumerator.
-                foreach (ConfigDefinition definition in file.Keys)
+                if (file != null) foreach (ConfigDefinition definition in file.Keys)
                 {
                     try
                     {
@@ -68,6 +80,15 @@ namespace OC2ModSettings
                     catch (Exception error)
                     { if (ModSettingsPlugin.Instance != null) ModSettingsPlugin.Instance.Report("ConfigCatalog " + pair.Key + "/" + definition, error); }
                 }
+                foreach (RegisteredAction action in actions)
+                {
+                    if (action.Owner != pair.Key) continue;
+                    if (action.Entry == null) mod.Rows.Add(new SettingRow { Owner = pair.Key, Action = action, Metadata = action.Metadata() });
+                    else foreach (SettingRow row in mod.Rows)
+                        if (ReferenceEquals(row.Entry, action.Entry)) row.Actions.Add(action);
+                }
+                foreach (SettingRow row in mod.Rows) row.Actions.Sort(delegate(RegisteredAction a, RegisteredAction b)
+                { int c = b.Order.CompareTo(a.Order); return c == 0 ? StringComparer.Ordinal.Compare(a.Id, b.Id) : c; });
                 mod.Rows.Sort(delegate(SettingRow a, SettingRow b)
                 {
                     int c = StringComparer.CurrentCultureIgnoreCase.Compare(a.Metadata.Category, b.Metadata.Category);

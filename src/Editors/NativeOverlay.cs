@@ -6,13 +6,14 @@ using UnityEngine.UI;
 
 namespace OC2ModSettings
 {
-    internal sealed class NativeOverlay
+    internal sealed partial class NativeOverlay
     {
         private readonly NativePage page;
         private readonly Transform parent;
         private GameObject panel;
         private GameObject previous;
         private KeyCapture capture;
+        private ColorPicker colorPicker;
         private readonly List<T17Button> buttons = new List<T17Button>();
         internal bool IsOpen { get { return panel != null; } }
         internal Transform Root { get { return panel == null ? null : panel.transform; } }
@@ -72,6 +73,7 @@ namespace OC2ModSettings
         }
         internal void Close()
         {
+            if (colorPicker != null) { ColorPicker oldPicker = colorPicker; colorPicker = null; oldPicker.Release(); }
             if (capture != null) { capture.Release(); capture = null; }
             GameObject old = panel; panel = null; buttons.Clear();
             if (old != null) { old.SetActive(false); UnityEngine.Object.Destroy(old); }

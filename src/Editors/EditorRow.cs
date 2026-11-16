@@ -34,10 +34,13 @@ namespace OC2ModSettings
             RectTransform name = NativeUi.Rect(editor.Root, "Name", new Vector2(.01f, .08f), new Vector2(.32f, .92f));
             T17Text label = NativeUi.Text(page.TextTemplate, name, "Text", row.Metadata.Name, 22);
             label.color = new Color(.10f, .20f, .27f); label.resizeTextForBestFit = false;
-            if (page.Catalog.Renderers.TryGet(row.Entry, out editor.renderer) && !row.Metadata.ReadOnly)
-                editor.BuildCustom();
-            else if (!ValueCodec.Editable(row)) editor.ReadOnly();
-            else editor.BuildBuiltin(width);
+            if (row.Entry != null)
+            {
+                if (page.Catalog.Renderers.TryGet(row.Entry, out editor.renderer) && !row.Metadata.ReadOnly) editor.BuildCustom();
+                else if (!ValueCodec.Editable(row)) editor.ReadOnly();
+                else editor.BuildBuiltin(width);
+            }
+            editor.BuildActions();
             editor.Arrange();
             foreach (Selectable control in editor.Controls)
             {
@@ -110,6 +113,8 @@ namespace OC2ModSettings
             if (refreshing) return; refreshing = true;
             try
             {
+                RefreshActions();
+                if (Row.Entry == null) return;
                 object value = Row.Entry.BoxedValue;
                 RefreshKeyCapture();
                 if (toggleIcon != null)
@@ -137,7 +142,6 @@ namespace OC2ModSettings
             foreach (NativeTextInput component in components) if (component.HasPending) { component.Cancel(); pending = true; }
             if (hex != null && hex.HasPending) { hex.Cancel(); pending = true; }
             if (slider != null && slider.Pending) { slider.Cancel(); pending = true; }
-            foreach (PreviewSlider channel in colorSliders) if (channel.Pending) { channel.Cancel(); pending = true; }
             Delegate cancel;
             try
             {

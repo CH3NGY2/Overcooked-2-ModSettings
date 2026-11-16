@@ -1,0 +1,32 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace OC2ModSettings
+{
+    internal sealed partial class NativeOverlay
+    {
+        internal void PickColor(string title, Func<Color> current, Action<Color> preview, Action<Color> commit, Action cancelled)
+        {
+            RectTransform body = Begin(title);
+            colorPicker = body.gameObject.AddComponent<ColorPicker>();
+            colorPicker.Initialize(page, current, preview, commit, cancelled);
+            T17Button close = NativeUi.CloneButton(page.ButtonTemplate, body, "ClosePicker", Texts.Close, Close);
+            RectTransform rect = close.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(.68f, .19f); rect.anchorMax = new Vector2(.96f, .28f);
+            rect.offsetMin = rect.offsetMax = Vector2.zero; close.SetEventSystem(page.Domain);
+            Selectable[] controls = { colorPicker.Plane, colorPicker.Hue, colorPicker.Alpha,
+                colorPicker.Hex, body.Find("ExactAlpha").GetComponent<NativeTextInput>(), close };
+            for (int i = 0; i < controls.Length; i++)
+            {
+                Navigation nav = new Navigation { mode = Navigation.Mode.Explicit };
+                nav.selectOnUp = controls[(i + controls.Length - 1) % controls.Length];
+                nav.selectOnDown = controls[(i + 1) % controls.Length];
+                if (!(controls[i] is Slider))
+                { nav.selectOnLeft = nav.selectOnUp; nav.selectOnRight = nav.selectOnDown; }
+                controls[i].navigation = nav;
+            }
+            if (page.Domain != null) page.Domain.SetSelectedGameObject(colorPicker.Plane.gameObject);
+        }
+    }
+}

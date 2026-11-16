@@ -60,12 +60,17 @@ namespace OC2ModSettings
         internal string Owner;
         internal ConfigEntryBase Entry;
         internal EntryMetadata Metadata;
-        internal string Identity { get { return Entry.Definition.Section + "\n" + Entry.Definition.Key; } }
+        internal RegisteredAction Action;
+        internal readonly List<RegisteredAction> Actions = new List<RegisteredAction>();
+        internal string Identity { get { return Entry == null ? "@Action\n" + Action.Id : Entry.Definition.Section + "\n" + Entry.Definition.Key; } }
         internal bool Matches(string query, bool advanced)
         {
             if (Metadata.Hidden || (!advanced && Metadata.Advanced)) return false;
-            return string.IsNullOrEmpty(query) || (Metadata.Name + "\n" + Metadata.Category + "\n" + Metadata.Description)
-                .IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0;
+            if (string.IsNullOrEmpty(query) || (Metadata.Name + "\n" + Metadata.Category + "\n" + Metadata.Description)
+                .IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0) return true;
+            foreach (RegisteredAction action in Actions)
+                if ((action.Name + "\n" + action.Description).IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0) return true;
+            return false;
         }
     }
 

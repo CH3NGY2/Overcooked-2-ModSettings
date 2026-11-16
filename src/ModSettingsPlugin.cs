@@ -41,6 +41,11 @@ namespace OC2ModSettings
             return Catalog.Renderers.Set(config, new Dictionary<string, object>(protocol));
         }
         public void RefreshV1() { Catalog.Invalidate(); }
+        public IDisposable RegisterActionV1(string ownerGuid, string actionId, IDictionary<string, object> descriptor)
+        {
+            RegisteredAction action = RegisteredAction.Read(ownerGuid, actionId, descriptor);
+            return Catalog.Actions.Set(action.Key, action);
+        }
         private void Awake()
         {
             Instance = this;

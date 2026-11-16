@@ -31,10 +31,10 @@ public sealed partial class ModSettingsUnityTests
         Enter(integer, "2147483648"); Check((int)fixture["Types", "int"].BoxedValue == int.MaxValue, "numeric overflow rejected");
         Enter(page.Right.Content.Find("Setting_Types_range").GetComponentInChildren<NativeTextInput>(), "2");
         Check(Mathf.Abs((float)fixture["Types", "range"].BoxedValue - .7f) < .001f, "range text cannot bypass acceptable limits");
-        foreach (string key in new string[] { "vector2", "vector3", "vector4", "quaternion", "rect", "color" })
+        foreach (string key in new string[] { "vector2", "vector3", "vector4", "quaternion", "rect" })
         {
             Transform row = page.Right.Content.Find("Setting_Types_" + key);
-            Enter(row.Find(key == "color" ? "R" : "X").GetComponent<NativeTextInput>(), ".5");
+            Enter(row.Find("X").GetComponent<NativeTextInput>(), ".5");
             Check(Mathf.Abs(ComponentEditor.Read(fixture["Types", key].BoxedValue)[0] - .5f) < .0001f, "component editor commits " + key);
         }
         Enter(page.Right.Content.Find("Setting_Types_color/Hex").GetComponent<NativeTextInput>(), "#FF008080");

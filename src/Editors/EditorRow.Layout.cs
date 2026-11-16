@@ -8,10 +8,13 @@ namespace OC2ModSettings
         {
             if (custom != null)
             {
+                Height = customHeight;
                 Place("Name", .01f, .99f, 4, 36);
                 RectTransform content = Root.Find("CustomEditor") as RectTransform;
                 content.anchorMin = new Vector2(.02f, 0); content.anchorMax = new Vector2(.99f, 1);
-                content.offsetMin = new Vector2(3, 8); content.offsetMax = new Vector2(-3, -46); return;
+                float before = Height;
+                ArrangeActions(.26f, .74f, 10, before, 0);
+                content.offsetMin = new Vector2(3, 8 + Height - before); content.offsetMax = new Vector2(-3, -46); return;
             }
             float width = Mathf.Max(300, page.Right.Viewport.rect.width - 32);
             T17Text label = Root.Find("Name").GetComponentInChildren<T17Text>(true);
@@ -19,7 +22,9 @@ namespace OC2ModSettings
             float start = name + .02f, space = 1 - start;
             float gap = space * .02f, button = space * .24f;
             float end = Root.Find("Default") == null ? 1 : 1 - button - gap;
-            Height = hex != null ? 244 : components.Count > 0 ? 88 : 68;
+            int inline = Row.Action == null && actionButtons.Count > 0 && components.Count == 0 && hex == null && slider == null ? 1 : 0;
+            if (inline > 0) end -= button + gap;
+            Height = components.Count > 0 ? 88 : 68;
             TextGenerationSettings settings = label.GetGenerationSettings(new Vector2(name * width - 16, 0));
             settings.verticalOverflow = VerticalWrapMode.Overflow;
             float nameHeight = label.cachedTextGeneratorForLayout.GetPreferredHeight(label.text, settings) / label.pixelsPerUnit;
@@ -36,6 +41,8 @@ namespace OC2ModSettings
             Place("Value", start, end, 4, Height - 8);
             Place("Default", 1 - button, 1, top, 48);
             Place("ExactValue", start, end, top, 48);
+            float primaryHeight = Height;
+            ArrangeActions(start, space, top, primaryHeight, inline);
             if (slider != null)
             {
                 float exact = end - button;
@@ -43,23 +50,16 @@ namespace OC2ModSettings
                 Place("Range", start, exact - gap, top + (Row.Metadata.Percent ? 28 : 15), 18);
                 Place("Percent", start, exact - gap, top - 3, 28);
             }
-            if (components.Count == 0) return;
             if (hex != null)
             {
-                // Retain RGBA interaction until a replacement color workflow is selected.
-                float exact = end - button;
-                for (int i = 0; i < components.Count; i++)
-                {
-                    string axis = components[i].name; float y = 4 + i * 46;
-                    AxisLabel(axis); Place("Axis_" + axis, start, start + .03f, y, 40);
-                    Place(axis + "Slider", start + .03f + gap, exact - gap, y + 10, 22);
-                    Place(axis, exact, end, y, 40);
-                }
-                Place("Hex", start, end - button - gap, 194, 42);
-                Place("ColorPreview", end - button, end, 194, 42); return;
+                float previewStart = end - button - gap - space * .12f;
+                Place("Hex", start, previewStart - gap, top, 48);
+                Place("ColorPreview", previewStart, end - button - gap, top, 48);
+                Place("PickColor", end - button, end, top, 48); return;
             }
+            if (components.Count == 0) return;
             float part = (end - start - gap * (components.Count - 1)) / components.Count;
-            top = (Height - 74) / 2;
+            top = (primaryHeight - 74) / 2;
             for (int i = 0; i < components.Count; i++)
             {
                 float min = start + (part + gap) * i, max = min + part;

@@ -183,6 +183,7 @@ namespace OC2ModSettings
             base.Update();
             if (!gameObject.activeInHierarchy || rebuilding || Time.realtimeSinceStartup < nextRefresh) return;
             nextRefresh = Time.realtimeSinceStartup + .2f;
+            foreach (EditorRow editor in editors) editor.RefreshActions();
             if (language != Localization.GetLanguage())
             { language = Localization.GetLanguage(); foreach (EditorRow editor in editors) editor.Refresh(); }
             if (pinRevision != pinned.Revision) ReorderPinnedTabs();
@@ -203,8 +204,12 @@ namespace OC2ModSettings
                 if (a[i].Guid != b[i].Guid || a[i].Name != b[i].Name || a[i].Description != b[i].Description
                     || a[i].Rows.Count != b[i].Rows.Count) return false;
                 for (int j = 0; j < a[i].Rows.Count; j++)
-                    if (!ReferenceEquals(a[i].Rows[j].Entry, b[i].Rows[j].Entry)
-                        || !a[i].Rows[j].Metadata.SameAs(b[i].Rows[j].Metadata)) return false;
+                {
+                    SettingRow x = a[i].Rows[j], y = b[i].Rows[j];
+                    if (!ReferenceEquals(x.Entry, y.Entry) || !ReferenceEquals(x.Action, y.Action)
+                        || !x.Metadata.SameAs(y.Metadata) || x.Actions.Count != y.Actions.Count) return false;
+                    for (int k = 0; k < x.Actions.Count; k++) if (!ReferenceEquals(x.Actions[k], y.Actions[k])) return false;
+                }
             }
             return true;
         }

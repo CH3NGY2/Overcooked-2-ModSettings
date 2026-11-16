@@ -188,6 +188,8 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         if (fixtureCount > 1) { IEnumerator interactions = VerifyInteractions(page); while (interactions.MoveNext()) yield return interactions.Current; }
         IEnumerator types = VerifyTypeEditors(page); while (types.MoveNext()) yield return types.Current;
         IEnumerator immediate = VerifyImmediateEditing(page); while (immediate.MoveNext()) yield return immediate.Current;
+        IEnumerator colors = VerifyColorPicker(page); while (colors.MoveNext()) yield return colors.Current;
+        IEnumerator actions = VerifyActions(page); while (actions.MoveNext()) yield return actions.Current;
         IEnumerator keys = VerifyKeyEditors(page); while (keys.MoveNext()) yield return keys.Current;
         IEnumerator responsive = VerifyResponsiveRows(page); while (responsive.MoveNext()) yield return responsive.Current;
         IEnumerator lifecycle = VerifyLifecycle(page, button, root); while (lifecycle.MoveNext()) yield return lifecycle.Current;

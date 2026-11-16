@@ -164,7 +164,7 @@ namespace OC2ModSettings
             if (active != null) foreach (SettingRow row in active.Rows)
             {
                 IDictionary<string, object> renderer;
-                if (row.Matches(query, PageMemory.Advanced) && !row.Metadata.ReadOnly
+                if (row.Entry != null && row.Matches(query, PageMemory.Advanced) && !row.Metadata.ReadOnly
                     && Catalog.Renderers.TryGet(row.Entry, out renderer)) return false;
             }
             return true;
@@ -233,7 +233,7 @@ namespace OC2ModSettings
             {
                 foreach (SettingRow row in active.Rows)
                 {
-                    if (row.Metadata.ReadOnly || row.Metadata.Hidden || row.Metadata.HideDefault) continue;
+                    if (row.Entry == null || row.Metadata.ReadOnly || row.Metadata.Hidden || row.Metadata.HideDefault) continue;
                     CommitResult result = ConfigCommit.Apply(row, row.Entry.DefaultValue);
                     if (!result.Success) { ShowError(row.Metadata.Name + ": " + result.Error); return; }
                 }

@@ -24,7 +24,7 @@ namespace OC2ModSettings
         }
         internal static bool Editable(SettingRow row)
         {
-            return !row.Metadata.ReadOnly && ((row.Metadata.Parse != null && row.Metadata.Format != null)
+            return row.Entry != null && !row.Metadata.ReadOnly && ((row.Metadata.Parse != null && row.Metadata.Format != null)
                 || TomlTypeConverter.CanConvert(row.Entry.SettingType));
         }
         internal static object Parse(SettingRow row, string text)
@@ -60,7 +60,7 @@ namespace OC2ModSettings
             CommitResult result = new CommitResult();
             try
             {
-                if (row.Metadata.ReadOnly) throw new InvalidOperationException("This setting is read-only.");
+                if (row.Entry == null || row.Metadata.ReadOnly) throw new InvalidOperationException("This row is not an editable setting.");
                 if (value == null || !row.Entry.SettingType.IsInstanceOfType(value)) throw new ArgumentException("Incompatible value.");
                 if ((value is float && (float.IsNaN((float)value) || float.IsInfinity((float)value)))
                     || (value is double && (double.IsNaN((double)value) || double.IsInfinity((double)value))))
@@ -74,7 +74,7 @@ namespace OC2ModSettings
             }
             catch (Exception error) { result.Error = error.Message; }
             // An autosave failure may follow mutation. Never claim that the old value was restored.
-            try { result.ActualValue = row.Entry.BoxedValue; }
+            try { result.ActualValue = row.Entry == null ? null : row.Entry.BoxedValue; }
             catch (Exception error) { result.Success = false; result.Error = error.Message; }
             return result;
         }

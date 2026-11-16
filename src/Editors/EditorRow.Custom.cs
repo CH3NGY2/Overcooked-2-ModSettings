@@ -10,6 +10,7 @@ namespace OC2ModSettings
     {
         private readonly List<IDisposable> captures = new List<IDisposable>();
         private readonly Dictionary<string, Delegate> customCallbacks = new Dictionary<string, Delegate>();
+        private float customHeight = 140;
         private void BuildCustom()
         {
             Height = 140;
@@ -24,7 +25,12 @@ namespace OC2ModSettings
                 else page.ClearError();
                 return new Dictionary<string, object> { { "Success", result.Success }, { "ActualValue", result.ActualValue }, { "Error", result.Error } };
             });
-            host["SetHeight"] = new Action<float>(delegate(float height) { page.ResizeRow(this, Mathf.Clamp(height, 80, 600)); });
+            host["SetHeight"] = new Action<float>(delegate(float height)
+            {
+                float before = Height; customHeight = Mathf.Clamp(height, 80, 600); Height = customHeight;
+                if (custom != null) Arrange();
+                float next = Height; Height = before; page.ResizeRow(this, next);
+            });
             host["SetCallbacks"] = new Action<IDictionary<string, object>>(delegate(IDictionary<string, object> callbacks)
             {
                 foreach (string key in new string[] { "Refresh", "Cancel", "Commit", "HasPending" })

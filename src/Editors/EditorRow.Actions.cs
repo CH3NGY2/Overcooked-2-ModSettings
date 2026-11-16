@@ -1,0 +1,75 @@
+using System;
+using System.Collections.Generic;
+
+namespace OC2ModSettings
+{
+    internal sealed partial class EditorRow
+    {
+        private readonly List<T17Button> actionButtons = new List<T17Button>();
+        private readonly HashSet<RegisteredAction> actionErrors = new HashSet<RegisteredAction>();
+        private void BuildActions()
+        {
+            foreach (RegisteredAction action in Row.Actions)
+            {
+                RegisteredAction captured = action;
+                actionButtons.Add(Button("Action_" + action.Id, action.Name, 0, 1, delegate { RunAction(captured); }));
+            }
+            if (Row.Action != null)
+            {
+                RegisteredAction action = Row.Action;
+                actionButtons.Add(Button("Action_" + action.Id, action.Name, 0, 1, delegate { RunAction(action); }));
+            }
+        }
+        private bool ActionEnabled(RegisteredAction action)
+        {
+            RegisteredAction current;
+            return page.Catalog.Actions.TryGet(action.Key, out current) && ReferenceEquals(current, action)
+                && (action.CanExecute == null || action.CanExecute());
+        }
+        internal void RefreshActions()
+        {
+            for (int i = 0; i < actionButtons.Count; i++)
+                try
+                {
+                    RegisteredAction action = Row.Action ?? Row.Actions[i];
+                    actionButtons[i].interactable = ActionEnabled(action); actionErrors.Remove(action);
+                }
+                catch (Exception error)
+                {
+                    actionButtons[i].interactable = false;
+                    RegisteredAction action = Row.Action ?? Row.Actions[i];
+                    if (actionErrors.Add(action)) { page.ShowError(error.Message); ModSettingsPlugin.Instance.Report("Action.CanExecute", error); }
+                }
+        }
+        private void ArrangeActions(float start, float space, float top, float baseHeight, int inline)
+        {
+            float gap = space * .02f, unit = space * .24f;
+            if (inline > 0 && Root.Find("Default") != null)
+            {
+                Controls.Remove(actionButtons[0]);
+                Controls.Insert(Controls.IndexOf(Root.Find("Default").GetComponent<T17Button>()), actionButtons[0]);
+            }
+            for (int i = 0; i < actionButtons.Count; i++)
+            {
+                float x = Row.Action != null ? start : i < inline
+                    ? 1 - (Root.Find("Default") == null ? 0 : unit + gap) - unit
+                    : start + ((i - inline) % 3) * (unit + gap);
+                float y = Row.Action != null || i < inline ? top : baseHeight + ((i - inline) / 3) * 54;
+                Place(actionButtons[i].name, x, x + unit, y, 48);
+            }
+            if (Row.Action == null && actionButtons.Count > inline)
+                Height = baseHeight + ((actionButtons.Count - inline + 2) / 3) * 54;
+        }
+        private void RunAction(RegisteredAction action)
+        {
+            try
+            {
+                if (!ActionEnabled(action)) { RefreshActions(); return; }
+                if (action.ClosePage) page.Hide(true, false);
+                action.Execute();
+            }
+            catch (Exception error)
+            { page.ShowError(action.Name + ": " + error.Message); ModSettingsPlugin.Instance.Report("Action " + action.Key, error); }
+        }
+    }
+}

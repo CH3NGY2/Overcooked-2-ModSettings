@@ -12,7 +12,7 @@
 
 首次打开先显示原生页面，再在主线程按约4毫秒工作预算分帧创建 MOD 列表和设置控件；单个控件或消费方回调不可中途抢占。加载时可以直接关闭，再次打开会正常重建。后续打开在目录、元数据、语言和输入域不变时保留已有控件，只回读最新值并恢复导航；新增/移除配置、API 刷新或自定义编辑器租约变化仍会重建。
 
-文本点击进入编辑，支持光标、Home/End、Ctrl+A/C/X/V 和 IME 组合预览；有效输入变化立即保存，非法中间值标红、保留编辑，不覆盖配置。开关立即保存。滑条拖动只预览，松手提交；手柄方向调整后确认提交。取消结束输入或丢弃未保存的滑条预览，不回滚已经保存的有效更改。组合键捕获支持 Esc/取消键返回、Delete/Backspace 或清空按钮清空。设置继续写到各 MOD 自己的配置；保持 SaveOnConfigSet，自动保存关闭时每次提交显式保存；保存失败显示错误并回读实际值。刷新不会执行磁盘 Reload。
+文本点击进入编辑，支持光标、Home/End、Ctrl+A/C/X/V 和 IME 组合预览；搜索随输入立即筛选，连续输入、替换和清空均不需要回车，刷新结果保留搜索焦点，选中结果后不抢回焦点。配置输入校验通过立即生效并保存，非法中间值标红、保留编辑，不覆盖配置；编辑期间在下方显示“数值有误”，修正或结束编辑后恢复Description。色板Hex与透明度的校验提示直接显示在弹层对应输入框下方。开关立即保存。滑条拖动只预览，松手提交；手柄方向调整后确认提交。取消结束输入或丢弃未保存的滑条预览，不回滚已经保存的有效更改。组合键捕获支持 Esc/取消键返回、Delete/Backspace 或清空按钮清空。设置继续写到各 MOD 自己的配置；保持 SaveOnConfigSet，自动保存关闭时每次提交显式保存；保存失败保留真实错误并回读实际值，不冒充保存成功。刷新不会执行磁盘 Reload。
 
 KeyCode 左侧按钮展开单键候选二级菜单，去除枚举别名重复项、遵守配置允许值；菜单有独立滚动条，框外点击关闭。其右侧、恢复默认之前是“改键”按钮，点击变为“请按键”，捕获到一个键后立即保存并更新左侧值，文案恢复；Esc/取消结束监听。KeyCode 始终保存单键，KeyboardShortcut 将当前组合和“改键”按钮分开显示，继续使用组合键捕获弹层；反引号始终优先开关公共页面。
 
@@ -45,6 +45,7 @@ KeyCode 左侧按钮展开单键候选二级菜单，去除枚举别名重复项
 - `scripts/test-unity.ps1` / `-WithoutFastInit`：自然登录、隔离存档、真实原生 UI 与脚本输入，保存截图/几何并恢复临时安装。
 - `scripts/test-unity.ps1 -WithoutFastInit -WithGameplay`：完整页面回归后，经本地街机大厅原生确认、倒计时加载进入真实厨房，验证全局快捷键路径；`-ShortcutOnly` 只跑快捷键、前端重建、大厅与厨房分支。
 - `scripts/test-unity.ps1 -OpeningPerformance`：真实入口首次/六次重复打开耗时、观测帧间隔、控件身份、隐藏期间值/结构变化、自定义编辑器和首次加载取消回归；原始数据写入 `opening-performance.txt`。
+- `scripts/test-unity.ps1 -WithoutFastInit -FixtureCount 30 -TextEditingOnly`：即时搜索、无回车写盘、非法草稿/底部提示、两种自动保存策略的写盘失败，以及鼠标选区和分区顺序专项。
 - `scripts/test-shared.ps1`：临时编译同版/异版/混合内置副本，真实 BepInEx 启动选优。测试版本只存在于忽略目录。
 
-证据与覆盖限制见 [验证记录](docs/verification.md) 和 [常驻画布、字体及遮罩验证](docs/global-overlay-verification.md)。物理设备、联机和其他平台需单独验证。实机脚本拒绝接管已有玩家游戏，只结束带本轮唯一标记的测试进程。完整场会故意抛出`fixture action failure`及`fixture predicate failure`，验证业务动作异常隔离；结果以同轮`result.txt`及恢复核对为准。
+证据与覆盖限制见 [验证记录](docs/verification.md)、[即时输入和校验反馈](docs/immediate-input-verification.md) 和 [常驻画布、字体及遮罩验证](docs/global-overlay-verification.md)。物理设备、联机和其他平台需单独验证。实机脚本拒绝接管已有玩家游戏，只结束带本轮唯一标记的测试进程。完整场会故意抛出`fixture action failure`及`fixture predicate failure`，验证业务动作异常隔离；结果以同轮`result.txt`及恢复核对为准。

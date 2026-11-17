@@ -1,4 +1,4 @@
-# 原生 MOD 设置 1.1.0
+# 原生 MOD 设置 1.1.1
 
 《胡闹厨房 2》Windows Steam / Unity Mono 的公共设置页面。入口位于主菜单 **厨师 → MOD 设置**，在“选择厨师”下方。GUID 为 `com.ch3ngyz.plugin.overcooked2.modsettings`。
 

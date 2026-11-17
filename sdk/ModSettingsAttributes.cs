@@ -30,7 +30,7 @@ namespace OC2ModSettings.SDK
         public bool? ShowRangeAsPercent;
         /// <summary>Hide the default-value button.</summary>
         public bool? HideDefaultButton;
-        /// <summary>Optional formatter; custom editable types also need StrToObj.</summary>
+        /// <summary>Formats current values and dropdown candidates. May use the MOD's own language; keep stored IDs stable. Custom editable types also need StrToObj.</summary>
         public Func<object, string> ObjToStr;
         /// <summary>Optional parser. Throw on invalid input; do not change config from this callback.</summary>
         public Func<string, object> StrToObj;

@@ -86,6 +86,7 @@ internal static partial class CoreTests
             }
             VerifyCategoryOrder(root);
             VerifySdk(root);
+            VerifyLocalization(root);
             Console.WriteLine("PASS: " + assertions + " core assertions"); return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }

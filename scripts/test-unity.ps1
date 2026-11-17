@@ -1,6 +1,6 @@
 param([string]$GameRoot='E:\SteamLibrary\steamapps\common\Overcooked! 2',[switch]$WithoutFastInit,
     [string[]]$EmbeddedAssemblies=@(),[string]$SelectedAssembly='', [string]$ExpectedVersion='',
-    [int]$FixtureCount=30,[switch]$NoStandalone,[switch]$WithGameplay,[switch]$ShortcutOnly,[switch]$OpeningPerformance,[switch]$TextEditingOnly)
+    [int]$FixtureCount=30,[switch]$NoStandalone,[switch]$WithGameplay,[switch]$ShortcutOnly,[switch]$OpeningPerformance,[switch]$TextEditingOnly,[switch]$LocalizationOnly)
 $ErrorActionPreference='Stop'
 if(Get-Process -Name Overcooked2 -ErrorAction SilentlyContinue){throw 'A player game is running; no test deployment performed.'}
 & (Join-Path $PSScriptRoot 'build.ps1') -GameRoot $GameRoot
@@ -36,6 +36,7 @@ try{
     if($ShortcutOnly){$arguments+='-modSettingsShortcutOnly'}
     if($OpeningPerformance){$arguments+='-modSettingsOpeningPerformance'}
     if($TextEditingOnly){$arguments+='-modSettingsTextEditingOnly'}
+    if($LocalizationOnly){$arguments+='-modSettingsLocalizationOnly'}
     Start-Process -FilePath $steam -ArgumentList $arguments -WindowStyle Hidden | Out-Null
     Write-Output "Unity run: $run"
     $deadline=(Get-Date).AddSeconds(220); $seen=$false

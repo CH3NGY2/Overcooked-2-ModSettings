@@ -12,6 +12,7 @@ namespace ModSettingsExample
     {
         private readonly ModSettingsClient client = new ModSettingsClient();
         private readonly ModSettingsAttributes enabledDisplay = new ModSettingsAttributes { CategoryOrder = 100, Order = 20 };
+        private readonly ModSettingsAttributes roleDisplay = new ModSettingsAttributes { CategoryOrder = 100, Order = 18 };
         private ConfigEntry<string> language;
         private ConfigEntry<bool> featureEnabled;
         private IDisposable display, renderer, action, attached;
@@ -20,6 +21,11 @@ namespace ModSettingsExample
             language = Config.Bind("Language", "Language", "en", new ConfigDescription("Settings display language",
                 new AcceptableValueList<string>("en", "zh"), new ModSettingsAttributes { CategoryOrder = 200 }));
             featureEnabled = Config.Bind("General", "Enabled", true, new ConfigDescription("Example setting", null, enabledDisplay));
+            // Persist stable IDs; translate only the presentation, including dropdown candidates.
+            roleDisplay.ObjToStr = delegate(object value) {
+                bool chinese = language.Value == "zh";
+                return (string)value == "host" ? (chinese ? "强制主机" : "Force host") : (chinese ? "游戏默认" : "Game default"); };
+            Config.Bind("General", "Role", "default", new ConfigDescription("Role", new AcceptableValueList<string>("default", "host"), roleDisplay));
             language.SettingChanged += OnLanguageChanged;
             RefreshLocalizedSettings(); // Also initializes metadata when the optional service is absent.
             try
@@ -35,6 +41,9 @@ namespace ModSettingsExample
             enabledDisplay.DispName = chinese ? "开启功能" : "Enabled";
             enabledDisplay.Description = chinese ? "示例配置，合法修改由设置页保存。" : "Example setting; the settings page saves valid edits.";
             enabledDisplay.Category = chinese ? "常用功能" : "General";
+            roleDisplay.Category = enabledDisplay.Category;
+            roleDisplay.DispName = chinese ? "默认角色" : "Default role";
+            roleDisplay.Description = chinese ? "候选文案跟随本 MOD 语言，保存值保持不变。" : "Choice labels follow this MOD's language; saved IDs stay stable.";
             try
             {
                 if (!client.Connect()) return; // Business behavior and ConfigEntry remain independent of the service.

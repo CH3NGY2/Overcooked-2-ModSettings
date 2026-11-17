@@ -75,6 +75,25 @@ if (client.Connect()) client.Refresh();
 
 更新可变 tag 后，`Refresh()` 让下一次页面更新重新读取它们，打开中的页面最多约 0.2 秒检查一次，关闭中则下次打开生效。当前刷新会重建页面并取消未确认的编辑/拖动，已保存值不回滚，不应逐项或逐帧调用。`ConfigureEntryV1` 的字典在注册时复制，走该接口的调用方必须重新注册，修改旧字典再 Refresh 无效；显式覆盖仍优先于 tag，需同步更新或释放该租约。
 
+### 下拉选项也跟随 MOD 语言
+
+`ObjToStr` 同时负责当前值和所有下拉候选项的显示。推荐让枚举或稳定字符串 ID 做保存值，用同一个 formatter 按 MOD 自己的语言生成文案：
+
+```csharp
+var roleDisplay = new ModSettingsAttributes {
+    ObjToStr = delegate(object value) { return Translate((string)value); }
+};
+// default / host 是消费方定义的稳定业务 ID，Translate 返回当前 MOD 语言的文字。
+var role = Config.Bind("General", "Role", "default",
+    new ConfigDescription("Role", new AcceptableValueList<string>("default", "host"), roleDisplay));
+```
+
+纯候选选择只提交原始值，不需要通过 `StrToObj` 反解翻译；自由文本和自定义类型仍按原转换器契约解析。相同 formatter 委托可以读取变化后的 MOD 语言，不必每次创建新委托。标题、分区、说明和动作文案仍批量更新后统一 `client.Refresh()`。已打开的内置下拉弹层会按同一个 ConfigEntry 恢复，重读候选集合及其格式化文字，并按原始值恢复焦点和滚动；候选重排不依赖旧索引。项目示例包含完整语言事件及租约释放。
+
+列表打开期间约每 0.2 秒检查变化，只有候选值、文案或标题改变才更新列表。改变游戏语言只更新公共页面自身文字，不强制覆盖 MOD 的独立语言。对自定义 renderer 的 `host.Choose(title,string[],...)`，数组属于一次显示快照；renderer 在收到刷新后应重新提供自己的选项，公共服务不能推断任意业务字符串的译文。
+
+若旧 MOD 在启动时把翻译后的文字直接写进 `AcceptableValueList<string>`，仅更新标题或调用 Refresh 不会凭空产生新译文。消费方需为这些实际值提供 `ObjToStr`，或在自己的权威配置更新路径更新候选集合；保留历史 cfg 值和业务比较语义，不为换语言重 Bind、无条件重置或直接替换保存值。新配置推荐从一开始采用稳定 ID。
+
 客户端只调用 `Chainloader.PluginInfos[GUID].Instance` 上的公开 API，适用于独立服务和源码内置选优。检查 `Connect()` 后再调用；业务按钮先检查 `SupportsActions`。配置、动作、Renderer 注册所得租约在退出时释放，语言事件取消订阅；旧租约释放不会删掉其替代注册。源码 SDK 不会自动订阅或改变消费方的语言设置。
 
 ## 本地验证

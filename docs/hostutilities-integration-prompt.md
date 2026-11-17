@@ -9,7 +9,7 @@
 
 先只读以下已实现契约及示例：
 - E:\code\OC2\OtherMOD\Overcooked-2-ModSettings\docs\api-v1.md
-- E:\code\OC2\OtherMOD\Overcooked-2-ModSettings\examples\ModSettingsClient.cs
+- E:\code\OC2\OtherMOD\Overcooked-2-ModSettings\sdk\ModSettingsClient.cs
 - E:\code\OC2\OtherMOD\Overcooked-2-ModSettings\docs\hostutilities-actions.md
 
 目标：
@@ -27,7 +27,7 @@
 公共服务协议：
 GUID = com.ch3ngyz.plugin.overcooked2.modsettings
 通过BepInDependency SoftDependency（使用当地常量/约定）和 Chainloader.PluginInfos[GUID].Instance 访问当选服务，不引用OC2ModSettings.dll，不反射私有成员。即使宿主内置了公共源码，也不得直接调用同程序集static Instance，BepInEx可能选中独立或另一宿主副本。
-公开API版本仍为1，当前源码版本1.0.0。老版本1.0.0可能没有动作方法，必须探测实际公开方法并缓存MethodInfo（含缺失结果），不能只比版本字符串。
+公开API版本仍为1，当前源码版本1.1.0。源码SDK和独立ModSettingsAttributes见sdk目录，可直接源码引用；保留Configuration Manager兼容时可继续用旧tag，或同时带两种tag（新tag优先）。老版本1.0.0可能没有动作方法，必须探测实际公开方法并缓存MethodInfo（含缺失结果），不能只比版本字符串。
 GetApiVersionV1(): int
 GetStatusV1(): string，ready/unavailable；ready不代表原生菜单当前可交互。
 RegisterConfigV1(string ownerGuid,string displayName,string description,ConfigFile config): IDisposable

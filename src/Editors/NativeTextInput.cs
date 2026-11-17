@@ -13,9 +13,12 @@ namespace OC2ModSettings
         internal bool HasPending;
         internal Func<string, bool> Changed;
         internal bool Invalid;
+        internal string ValidationError;
+        internal T17Text ValidationLabel;
+        internal string ValidationMessage { get { return IsEditing && Invalid ? ValidationError ?? Texts.InvalidValue : ""; } }
+        private NativePage page;
         private int started;
         private string draft, placeholder;
-        private Action<string> commit;
         private T17Text label;
         private int caret, anchor;
         private TextSelectionGraphic selection;
@@ -23,7 +26,7 @@ namespace OC2ModSettings
         private IMECompositionMode previousIme;
         private static readonly KeyCode[] ClipboardKeys = { KeyCode.A, KeyCode.C, KeyCode.X, KeyCode.V };
         private static readonly KeyCode[] EditKeys = { KeyCode.LeftArrow, KeyCode.RightArrow, KeyCode.Home, KeyCode.End, KeyCode.Delete };
-        internal static NativeTextInput Create(NativePage page, Transform parent, string name, string value, string hint, Action<string> confirmed)
+        internal static NativeTextInput Create(NativePage page, Transform parent, string name, string value, string hint)
         {
             // Reuse the same button hierarchy and theme for fields and the fixed search input.
             T17Button template = NativeUi.CloneButton(page.ButtonTemplate, parent, name, "", delegate { });
@@ -33,7 +36,7 @@ namespace OC2ModSettings
             UnityEngine.Object.DestroyImmediate(template);
             NativeTextInput input = rect.gameObject.AddComponent<NativeTextInput>();
             input.targetGraphic = graphic; input.colors = colors; input.transition = Transition.ColorTint;
-            input.Value = value; input.placeholder = hint; input.commit = confirmed;
+            input.Value = value; input.placeholder = hint; input.page = page;
             input.label = text == null ? NativeUi.Text(page.TextTemplate, rect, "Text", "", 22) : text;
             input.label.name = "Text"; input.label.alignment = TextAnchor.MiddleLeft;
             input.label.resizeTextForBestFit = true; input.label.resizeTextMinSize = 12; input.label.resizeTextMaxSize = 22;
@@ -56,10 +59,8 @@ namespace OC2ModSettings
         internal void Confirm()
         {
             if (!HasPending) return;
-            if (Changed != null) { PublishChange(); if (Invalid) return; EndInput(); HasPending = false; RefreshLabel(); return; }
-            string confirmed = draft; EndInput(); HasPending = false;
-            if (commit != null) commit(confirmed);
-            RefreshLabel();
+            PublishChange(); if (Invalid) return;
+            EndInput(); HasPending = false; RefreshLabel();
         }
         internal void Cancel() { EndInput(); HasPending = Invalid = false; draft = null; RefreshLabel(); }
         internal void ChangeText(string value)
@@ -67,9 +68,15 @@ namespace OC2ModSettings
         private void PublishChange()
         {
             if (Changed == null || draft == observed) return;
-            observed = draft; Invalid = !Changed(draft);
+            observed = draft; ValidationError = null; Invalid = !Changed(draft);
+            if (page != null) page.InputValidationChanged(this);
         }
-        private void EndInput() { if (IsEditing) Input.imeCompositionMode = previousIme; IsEditing = false; dragging = false; }
+        private void EndInput()
+        {
+            if (IsEditing) Input.imeCompositionMode = previousIme;
+            IsEditing = false; dragging = false;
+            if (page != null) page.InputValidationChanged(this);
+        }
         protected override void OnDisable() { EndInput(); base.OnDisable(); }
         private void Update()
         {
@@ -150,7 +157,7 @@ namespace OC2ModSettings
         private int Next(int index)
         { return index + 1 < draft.Length && char.IsHighSurrogate(draft[index]) && char.IsLowSurrogate(draft[index + 1]) ? index + 2 : Mathf.Min(draft.Length, index + 1); }
         public override void OnDeselect(BaseEventData data)
-        { if (Changed != null) Cancel(); else { EndInput(); RefreshLabel(); } base.OnDeselect(data); }
+        { Cancel(); base.OnDeselect(data); }
         public override void OnSubmit(BaseEventData data)
         {
             // OC2 maps keyboard Space to native UI select. Spaces inside a draft are text.

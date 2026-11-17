@@ -79,7 +79,7 @@ namespace OC2ModSettings
             else if (type == typeof(KeyCode)) BuildKeyCode();
             else if (type == typeof(KeyboardShortcut))
             {
-                Button("Capture", Texts.Rebind, 0, .80f, delegate { page.Overlay.Capture(Row.Metadata.Name, true, Commit); });
+                Button("Capture", Texts.Rebind, 0, .80f, delegate { page.Overlay.Capture(Row.Metadata.Name, true, delegate(object value) { Commit(value); }); });
                 valueLabel = NativeUi.Text(page.TextTemplate, NativeUi.Rect(Root, "ShortcutValue", Vector2.zero, Vector2.one), "Text", "", 22);
                 valueLabel.color = Color.white;
             }
@@ -90,11 +90,13 @@ namespace OC2ModSettings
             else if (ComponentEditor.Supports(type)) BuildComponents(width);
             else
             {
-                text = NativeTextInput.Create(page, Root, "ExactValue", "", "", null);
+                text = NativeTextInput.Create(page, Root, "ExactValue", "", "");
                 text.Changed = delegate(string input)
                 {
-                    try { Commit(ValueCodec.Parse(Row, input)); return true; }
-                    catch (Exception e) { page.ShowError(e.Message); return false; }
+                    object value;
+                    try { value = ValueCodec.Parse(Row, input); }
+                    catch (Exception) { return false; }
+                    text.ValidationError = Commit(value); return text.ValidationError == null;
                 };
                 RectTransform rect = text.GetComponent<RectTransform>(); rect.anchorMin = new Vector2(0, .12f); rect.anchorMax = new Vector2(.66f, .62f);
                 rect.offsetMin = new Vector2(4, 2); rect.offsetMax = new Vector2(-4, -2); Controls.Add(text);
@@ -102,12 +104,13 @@ namespace OC2ModSettings
             }
             if (!Row.Metadata.HideDefault) Button("Default", Texts.Defaults, .82f, 1, delegate { CancelPending(); Commit(Row.Entry.DefaultValue); });
         }
-        private void Commit(object value)
+        private string Commit(object value)
         {
             CommitResult result = ConfigCommit.Apply(Row, value);
             preview = null; Refresh();
             if (!result.Success) page.ShowError(Row.Metadata.Name + ": " + result.Error);
             else page.ClearError();
+            return result.Success ? null : Row.Metadata.Name + ": " + result.Error;
         }
         internal void Refresh()
         {

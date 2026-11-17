@@ -92,8 +92,9 @@ namespace OC2ModSettings
             Left = new ScrollColumn(area, "Mods", Vector2.zero, new Vector2(.28f, 1));
             Right = new ScrollColumn(area, "Settings", new Vector2(.30f, 0), Vector2.one);
             Left.AddScrollbar(ScrollbarTemplate); Right.AddScrollbar(ScrollbarTemplate);
-            search = NativeTextInput.Create(this, body, "Search", query, Texts.Search,
-                delegate(string value) { Remember(); query = value; BuildSettings(true); });
+            search = NativeTextInput.Create(this, body, "Search", query, Texts.Search);
+            search.Changed = delegate(string value)
+            { Remember(); query = value; BuildSettings(false, true); return true; };
             RectTransform searchRect = search.GetComponent<RectTransform>();
             searchRect.anchorMin = new Vector2(.61f, .89f); searchRect.anchorMax = new Vector2(.87f, .89f);
             searchRect.sizeDelta = new Vector2(0, 46); searchRect.anchoredPosition = Vector2.zero;
@@ -137,7 +138,7 @@ namespace OC2ModSettings
         {
             if (closing || !gameObject.activeSelf) return false;
             closing = true;
-            Remember(); CancelEdits();
+            Remember(); CancelEdits(false);
             ReleaseOwnedState();
             Domain.ForceDeselectSelectionObject();
             gameObject.SetActive(false); host.Hide(); m_CurrentGamepadUser = null;
@@ -166,7 +167,7 @@ namespace OC2ModSettings
             if (litRow != null) litRow.Paint(false);
             if (litControl != null) litControl.Paint(false);
             litRow = null; litControl = null;
-            CancelEdits();
+            CancelEdits(false);
             ReleaseGameplayInput();
         }
         protected override void Update()
@@ -226,10 +227,10 @@ namespace OC2ModSettings
                     memory.Control = Domain.currentSelectedGameObject.name;
                 }
         }
-        private void CancelEdits()
+        private void CancelEdits(bool preserveSearch)
         {
             if (Overlay != null) Overlay.Close();
-            if (search != null) search.Cancel();
+            if (search != null && !preserveSearch) search.Cancel();
             foreach (EditorRow editor in editors) editor.CancelPending();
         }
         private void DisposeEditors() { foreach (EditorRow editor in editors) editor.Dispose(); editors.Clear(); }

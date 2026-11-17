@@ -32,7 +32,7 @@ public sealed partial class ModSettingsUnityTests
         input.Begin(); input.ChangeText("confirmed"); input.Confirm();
         Check((string)fixture["Types", "string"].BoxedValue == "confirmed", "confirmed text commits real ConfigEntry");
         NativeTextInput search = page.transform.Find("SettingsBody/Search").GetComponent<NativeTextInput>(); search.Begin();
-        typeof(NativeTextInput).GetField("draft", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(search, "__no_results__"); search.Confirm();
+        search.EditKey(KeyCode.A, true, false); search.TypeText("__no_results__");
         yield return null; yield return null; yield return null;
         Check(page.Right.Content.Find("Empty") != null, "current MOD search renders empty state");
         Submit(second, page); yield return null; yield return null; yield return null;

@@ -7,6 +7,18 @@ namespace OC2ModSettings
     {
         private SettingsRowFeedback hoveredRow, litRow;
         private SettingsControlFeedback hoveredControl, litControl;
+        private NativeTextInput invalidInput;
+        internal void InputValidationChanged(NativeTextInput input)
+        {
+            if (input.ValidationLabel != null)
+            {
+                NativeUi.Label(input.ValidationLabel.transform, input.ValidationMessage);
+                input.ValidationLabel.color = new Color(.7f, .08f, .05f);
+            }
+            if (input.IsEditing && input.Invalid && input.ValidationLabel == null) invalidInput = input;
+            else if (invalidInput == input) invalidInput = null;
+            RefreshFeedback();
+        }
         internal void PointerFeedback(PointerEventData data, GameObject fallback)
         {
             GameObject hit = data.pointerCurrentRaycast.gameObject;

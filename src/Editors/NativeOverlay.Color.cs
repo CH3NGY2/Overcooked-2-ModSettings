@@ -6,7 +6,7 @@ namespace OC2ModSettings
 {
     internal sealed partial class NativeOverlay
     {
-        internal void PickColor(string title, Func<Color> current, Action<Color> preview, Action<Color> commit, Action cancelled)
+        internal void PickColor(string title, Func<Color> current, Action<Color> preview, Func<Color, string> commit, Action cancelled)
         {
             RectTransform body = Begin(title);
             colorPicker = body.gameObject.AddComponent<ColorPicker>();

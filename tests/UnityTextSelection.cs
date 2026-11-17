@@ -116,7 +116,8 @@ public sealed partial class ModSettingsUnityTests
         pointer = GlyphPointer(page, search, 5); ExecuteEvents.Execute(search.gameObject, pointer, ExecuteEvents.pointerDownHandler);
         pointer.position = GlyphPointer(page, search, 9).position; ExecuteEvents.Execute(search.gameObject, pointer, ExecuteEvents.dragHandler);
         ExecuteEvents.Execute(search.gameObject, pointer, ExecuteEvents.endDragHandler);
-        Check(search.SelectionStart == 5 && search.SelectionEnd == 9, "fixed search field supports the same partial selection"); search.Cancel();
+        Check(search.SelectionStart == 5 && search.SelectionEnd == 9, "fixed search field supports the same partial selection");
+        search.EditKey(KeyCode.A, true, false); search.EditKey(KeyCode.Backspace, false, false); search.Cancel();
         NativeTextInput number = page.Right.Content.Find("Setting_Types_int/ExactValue").GetComponent<NativeTextInput>();
         page.Domain.SetSelectedGameObject(number.gameObject); yield return null; yield return null;
         number.Begin(); pointer = TextPointer(page, number, number.transform.Find("Text").GetComponent<RectTransform>().rect.xMin + 1);

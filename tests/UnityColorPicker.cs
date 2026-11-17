@@ -63,11 +63,22 @@ public sealed partial class ModSettingsUnityTests
         picker.Hue.Cancel();
         Check(ActualColor.Equals(external) && picker.Hex.Value == "#" + ColorUtility.ToHtmlStringRGBA(external),
             "cancel discards drag and reads the latest external color without reverse writing");
-        Enter(picker.Hex, "#33669980");
+        picker.Hex.Begin(); picker.Hex.EditKey(KeyCode.A, true, false); picker.Hex.TypeText("#33669980");
         Check(Mathf.Abs(ActualColor.r - .2f) < .001f && Mathf.Abs(picker.Alpha.value - 128f / 255) < .001f,
-            "modal valid Hex saves immediately and updates opacity and plane");
-        before = ActualColor; picker.Hex.Begin(); picker.Hex.ChangeText("#12GG");
-        Check(picker.Hex.Invalid && ActualColor.Equals(before), "invalid modal Hex preserves the saved color"); picker.Hex.Cancel();
+            "modal valid Hex saves before Enter and updates opacity and plane");
+        before = ActualColor; picker.Hex.ChangeText("#12GG");
+        Check(picker.Hex.Invalid && ActualColor.Equals(before), "invalid modal Hex preserves the saved color");
+        Check(picker.Hex.ValidationLabel.text == "数值有误" && picker.Hex.ValidationLabel.gameObject.activeInHierarchy,
+            "invalid modal Hex displays its validation message inside the dialog");
+        page.KeyboardFeedback(); yield return null; yield return null;
+        Rect modalInput = BoundsIn(picker.Hex.GetComponent<RectTransform>(), picker.GetComponent<RectTransform>());
+        Rect modalError = BoundsIn(picker.Hex.ValidationLabel.rectTransform.parent as RectTransform, picker.GetComponent<RectTransform>());
+        File.WriteAllText(Path.Combine(output, "modal-validation.txt"), "input=" + modalInput + "\nerror=" + modalError + "\n");
+        Check(modalError.yMax + 2 < modalInput.yMin && picker.Hex.ValidationLabel.text == "数值有误",
+            "modal validation stays below Hex with visible clearance after feedback refresh");
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "invalid-modal-input.png")); yield return new WaitForEndOfFrame(); yield return null;
+        picker.Hex.Cancel();
+        Check(picker.Hex.ValidationLabel.text == "", "ending modal Hex editing clears its validation message");
         Enter(picker.Hex, "FFFFFF");
         Check(ActualColor == Color.white && picker.Plane != null, "six-digit Hex supports white and defaults to opaque");
         Enter(picker.Hex, "#00000080");
@@ -77,9 +88,12 @@ public sealed partial class ModSettingsUnityTests
         Check(Mathf.Abs(h - .63f) < .01f && Mathf.Abs(ActualColor.a - 128f / 255) < .001f,
             "black can be recolored through retained hue and plane without losing opacity");
         NativeTextInput alpha = picker.transform.Find("ExactAlpha").GetComponent<NativeTextInput>();
-        Enter(alpha, "0.42"); Check(Mathf.Abs(ActualColor.a - .42f) < .001f, "exact opacity input updates saved color");
-        before = ActualColor; alpha.Begin(); alpha.ChangeText("1.2");
-        Check(alpha.Invalid && ActualColor.Equals(before), "opacity rejects values outside zero to one"); alpha.Cancel();
+        alpha.Begin(); alpha.EditKey(KeyCode.A, true, false); alpha.TypeText("0.42");
+        Check(Mathf.Abs(ActualColor.a - .42f) < .001f && alpha.IsEditing, "exact opacity input saves before Enter");
+        before = ActualColor; alpha.ChangeText("1.2");
+        Check(alpha.Invalid && ActualColor.Equals(before), "opacity rejects values outside zero to one");
+        Check(alpha.ValidationLabel.text == "数值有误" && alpha.ValidationLabel.gameObject.activeInHierarchy,
+            "invalid exact opacity displays its validation message inside the dialog"); alpha.Cancel();
         page.Domain.SetSelectedGameObject(picker.Plane.gameObject);
         Submit(picker.Plane.transform, page);
         ExecuteEvents.Execute(picker.Plane.gameObject, new AxisEventData(page.Domain) { moveDir = MoveDirection.Left }, ExecuteEvents.moveHandler);

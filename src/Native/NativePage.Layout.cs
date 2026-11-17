@@ -24,7 +24,7 @@ namespace OC2ModSettings
             // controls and callbacks, but always read the current ConfigEntry values on reopening.
             foreach (EditorRow editor in editors) editor.Refresh();
             WireNavigation(); RefreshFeedback(); RefreshPins();
-            StopAllCoroutines(); StartCoroutine(RestoreLayout(false, false));
+            StopAllCoroutines(); StartCoroutine(RestoreLayout(false, false, false));
         }
         internal void Reload()
         {
@@ -35,7 +35,7 @@ namespace OC2ModSettings
             StopContentBuild();
             bool firstBuild = !contentBuilt;
             contentBuilt = false;
-            Remember(); CancelEdits();
+            Remember(); CancelEdits(false);
             mods = snapshot;
             mods.Sort(CompareMods); pinRevision = pinned.Revision; hoveredPin = null;
             revision = Catalog.Revision;
@@ -52,7 +52,7 @@ namespace OC2ModSettings
             else
             {
                 IEnumerator tabsBuild = BuildTabs(false); while (tabsBuild.MoveNext()) { }
-                BuildSettings(false); contentBuilt = true;
+                BuildSettings(false, false); contentBuilt = true;
             }
         }
         private IEnumerator BuildTabs(bool distribute)
@@ -91,16 +91,16 @@ namespace OC2ModSettings
         {
             ModConfig selected = mods.Find(delegate(ModConfig m) { return m.Guid == guid; });
             if (selected == null) return;
-            Remember(); CancelEdits(); active = selected; PageMemory.Selected = guid; query = string.Empty;
-            BuildSettings(false);
+            Remember(); CancelEdits(false); active = selected; PageMemory.Selected = guid; query = string.Empty;
+            BuildSettings(false, false);
         }
-        private void BuildSettings(bool focusRight)
+        private void BuildSettings(bool focusRight, bool preserveSearch)
         {
             StopContentBuild(); StopAllCoroutines();
-            IEnumerator build = PopulateSettings(false);
+            IEnumerator build = PopulateSettings(false, preserveSearch);
             while (build.MoveNext()) { }
             contentBuilt = true;
-            StartCoroutine(RestoreLayout(focusRight, true));
+            StartCoroutine(RestoreLayout(focusRight, true, preserveSearch));
         }
         private IEnumerator LoadSettings()
         {
@@ -123,7 +123,7 @@ namespace OC2ModSettings
             }
             initialBuild = null; rebuilding = false; contentBuilt = complete;
             Left.Content.gameObject.SetActive(true); Right.Content.gameObject.SetActive(true); search.interactable = true;
-            if (complete) StartCoroutine(RestoreLayout(false, true));
+            if (complete) StartCoroutine(RestoreLayout(false, true, false));
         }
         private void StopContentBuild()
         {
@@ -136,15 +136,15 @@ namespace OC2ModSettings
         {
             IEnumerator tabsBuild = BuildTabs(true); while (tabsBuild.MoveNext()) yield return tabsBuild.Current;
             yield return null;
-            IEnumerator rows = PopulateSettings(true); while (rows.MoveNext()) yield return rows.Current;
+            IEnumerator rows = PopulateSettings(true, false); while (rows.MoveNext()) yield return rows.Current;
         }
-        private IEnumerator PopulateSettings(bool distribute)
+        private IEnumerator PopulateSettings(bool distribute, bool preserveSearch)
         {
             builtAdvanced = PageMemory.Advanced;
             rebuilding = true;
             try
             {
-                CancelEdits(); DisposeEditors(); rightControls.Clear();
+                CancelEdits(preserveSearch); DisposeEditors(); rightControls.Clear();
                 bool inactive = CanBuildInactive();
                 if (inactive) Right.Content.gameObject.SetActive(false);
                 try
@@ -177,7 +177,7 @@ namespace OC2ModSettings
             float width = Mathf.Max(300, Right.Viewport.rect.width), y = 0;
             search.SetValue(query); rightControls.Add(search); rightControls.Add(close);
             T17Button advanced = ActionButton(Texts.Advanced + (PageMemory.Advanced ? " ✓" : ""), 0, y, width * .45f,
-                delegate { PageMemory.Advanced = !PageMemory.Advanced; BuildSettings(true); });
+                delegate { PageMemory.Advanced = !PageMemory.Advanced; BuildSettings(true, false); });
             T17Button defaults = ActionButton(Texts.Defaults, width * .46f, y, width * .31f,
                 delegate { RestoreDefaults(); });
             T17Button refresh = ActionButton(Texts.Refresh, width * .78f, y, width * .22f,
@@ -243,8 +243,9 @@ namespace OC2ModSettings
         }
         private void ShowHelp(string description)
         {
-            NativeUi.Label(help.transform, description ?? "");
-            help.color = Color.white;
+            bool invalid = invalidInput != null && invalidInput.IsEditing && invalidInput.Invalid;
+            NativeUi.Label(help.transform, invalid ? invalidInput.ValidationMessage : description ?? "");
+            help.color = invalid ? new Color(.7f, .08f, .05f) : Color.white;
         }
         internal void ClearError()
         {
@@ -313,12 +314,16 @@ namespace OC2ModSettings
             { RectTransform rect = Right.Content.GetChild(i) as RectTransform; if (rect != null) rect.anchoredPosition -= new Vector2(0, delta); }
             Right.Height(Right.Content.rect.height + delta); WireNavigation();
         }
-        private IEnumerator RestoreLayout(bool focusRight, bool layoutChanged)
+        private IEnumerator RestoreLayout(bool focusRight, bool layoutChanged, bool preserveSearch)
         {
             yield return null;
             if (layoutChanged) { Canvas.ForceUpdateCanvases(); yield return null; }
+            // A search rebuild does not replace its field. If the user already clicked a
+            // result, do not restore the old scroll or steal selection on this later frame.
+            if (preserveSearch && (Domain == null || !search.IsEditing || Domain.currentSelectedGameObject != search.gameObject)) yield break;
             ModMemory memory = active == null ? null : PageMemory.For(active.Guid);
             Right.Content.anchoredPosition = new Vector2(0, memory == null ? 0 : Mathf.Clamp(memory.Scroll, 0, Mathf.Max(0, Right.Content.rect.height - Right.Viewport.rect.height)));
+            if (preserveSearch) yield break;
             Selectable target = null;
             if (focusRight)
             {

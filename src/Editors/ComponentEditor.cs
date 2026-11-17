@@ -46,14 +46,14 @@ namespace OC2ModSettings
             for (int i = 0; i < names.Length; i++)
             {
                 int index = i;
-                NativeTextInput input = NativeTextInput.Create(page, Root, names[i], "", names[i], null);
+                NativeTextInput input = NativeTextInput.Create(page, Root, names[i], "", names[i]);
                 input.Changed = delegate(string raw)
                 {
                     float value;
                     if (!float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value) || float.IsInfinity(value) || float.IsNaN(value))
-                    { page.ShowError(Texts.Pick("请输入有限数值", "Enter a finite number")); return false; }
+                    { return false; }
                     float[] current = ComponentEditor.Read(Row.Entry.BoxedValue); current[index] = value;
-                    Commit(ComponentEditor.Create(type, current)); return true;
+                    input.ValidationError = Commit(ComponentEditor.Create(type, current)); return input.ValidationError == null;
                 };
                 RectTransform rect = input.GetComponent<RectTransform>();
                 rect.anchorMin = new Vector2(i * .8f / names.Length, .12f); rect.anchorMax = new Vector2((i + 1) * .8f / names.Length, .60f);

@@ -20,6 +20,7 @@ namespace OC2ModSettings
         internal static string Close { get { return Pick("关闭", "Close"); } }
         internal static string Refresh { get { return Pick("刷新", "Refresh"); } }
         internal static string Loading { get { return Pick("正在读取 MOD 设置…", "Loading MOD settings…"); } }
+        internal static string InvalidValue { get { return Pick("数值有误", "Invalid value"); } }
         internal static string Boolean(bool enabled)
         {
             string value;

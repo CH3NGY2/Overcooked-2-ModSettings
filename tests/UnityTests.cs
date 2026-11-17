@@ -201,6 +201,7 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         WriteGeometry(page);
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-modSettingsTextEditingOnly") >= 0)
         {
+            IEnumerator liveOnly = VerifyImmediateEditing(page); while (liveOnly.MoveNext()) yield return liveOnly.Current;
             IEnumerator textOnly = VerifyTextSelection(page); while (textOnly.MoveNext()) yield return textOnly.Current;
             IEnumerator sortOnly = VerifyCategoryOrder(page); while (sortOnly.MoveNext()) yield return sortOnly.Current;
             File.WriteAllText(Path.Combine(output, "result.txt"), "PASS: " + assertions + " actual Unity text editing/category assertions"); yield break;

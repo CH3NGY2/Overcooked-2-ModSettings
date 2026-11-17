@@ -8,7 +8,8 @@ namespace OC2ModSettings
     internal sealed class ColorPicker : MonoBehaviour
     {
         private Func<Color> read;
-        private Action<Color> preview, commit;
+        private Action<Color> preview;
+        private Func<Color, string> commit;
         private Action closed;
         private Color value, observed;
         private float hue, saturation, brightness, alpha;
@@ -19,12 +20,12 @@ namespace OC2ModSettings
         private NativeTextInput exactAlpha;
         private ColorRamp swatch, alphaRamp;
         private T17Text hueLabel;
-        internal void Initialize(NativePage page, Func<Color> current, Action<Color> changed, Action<Color> saved, Action cancelled)
+        internal void Initialize(NativePage page, Func<Color> current, Action<Color> changed, Func<Color, string> saved, Action cancelled)
         {
             read = current; preview = changed; commit = saved; closed = cancelled;
             Plane = ColorPlane.Create(page, transform);
             Plane.Preview = delegate(float s, float v) { saturation = s; brightness = v; Preview(); };
-            Plane.Confirmed = Save; Plane.Cancelled = Cancel;
+            Plane.Confirmed = delegate { Save(); }; Plane.Cancelled = Cancel;
             Hue = Slider(page, "Hue", new Vector2(.04f, .17f), new Vector2(.63f, .21f), delegate(float h) { hue = h; Preview(); });
             ColorRamp rainbow = NativeUi.Rect(Hue.transform, "Rainbow", Vector2.zero, Vector2.one).gameObject.AddComponent<ColorRamp>();
             rainbow.Rainbow = true; rainbow.raycastTarget = false; Hue.handleRect.SetAsLastSibling();
@@ -37,22 +38,24 @@ namespace OC2ModSettings
             Label(page, "ControlsHint", Texts.Pick("拖动选色，松手保存\n方向键：确认后调色，再确认保存", "Drag to preview; release to save\nPad: confirm, adjust, confirm to save"), .35f, .68f, .96f, .12f);
             swatch = NativeUi.Rect(transform, "ColorPreview", new Vector2(.70f, .78f), new Vector2(.94f, .85f)).gameObject.AddComponent<ColorRamp>();
             swatch.raycastTarget = false;
-            Hex = NativeTextInput.Create(page, transform, "Hex", "", "#RRGGBBAA", null);
+            Hex = NativeTextInput.Create(page, transform, "Hex", "", "#RRGGBBAA");
             Stretch(Hex.GetComponent<RectTransform>(), new Vector2(.68f, .58f), new Vector2(.96f, .67f));
+            Hex.ValidationLabel = Label(page, "HexValidation", "", .53f, .68f, .96f, .045f);
             Hex.Changed = delegate(string raw)
             {
                 Color next;
-                if (!TryHex(raw, out next)) { page.ShowError(Texts.Pick("颜色格式无效", "Invalid hex color")); return false; }
-                ResetPending(); SetColor(next); Save(); return true;
+                if (!TryHex(raw, out next)) return false;
+                ResetPending(); SetColor(next); Hex.ValidationError = Save(); return Hex.ValidationError == null;
             };
-            exactAlpha = NativeTextInput.Create(page, transform, "ExactAlpha", "", "0–1", null);
+            exactAlpha = NativeTextInput.Create(page, transform, "ExactAlpha", "", "0–1");
             Stretch(exactAlpha.GetComponent<RectTransform>(), new Vector2(.68f, .04f), new Vector2(.96f, .13f));
+            exactAlpha.ValidationLabel = Label(page, "AlphaValidation", "", 0, .68f, .96f, .035f);
             exactAlpha.Changed = delegate(string raw)
             {
                 float a;
                 if (!float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out a) || float.IsNaN(a) || a < 0 || a > 1)
-                { page.ShowError(Texts.Pick("透明度范围为 0–1", "Opacity must be between 0 and 1")); return false; }
-                ResetPending(); alpha = a; Preview(); Save(); return true;
+                { return false; }
+                ResetPending(); alpha = a; Preview(); exactAlpha.ValidationError = Save(); return exactAlpha.ValidationError == null;
             };
             SetColor(read()); observed = read();
         }
@@ -60,7 +63,7 @@ namespace OC2ModSettings
         {
             PreviewSlider slider = PreviewSlider.Create(page, transform, delegate(float v) { if (!updating) changed(v); });
             slider.name = name; Stretch(slider.GetComponent<RectTransform>(), min, max);
-            slider.Confirmed = Save; slider.Cancelled = Cancel; return slider;
+            slider.Confirmed = delegate { Save(); }; slider.Cancelled = Cancel; return slider;
         }
         private T17Text Label(NativePage page, string name, string text, float bottom)
         { return Label(page, name, text, bottom, .04f, .63f, .045f); }
@@ -104,8 +107,11 @@ namespace OC2ModSettings
             updating = false;
         }
         private void ResetPending() { Plane.Pending = Hue.Pending = Alpha.Pending = false; }
-        private void Save()
-        { if (released) return; commit(value); observed = read(); SetColor(observed); }
+        private string Save()
+        {
+            if (released) return null;
+            string error = commit(value); observed = read(); SetColor(observed); return error;
+        }
         private void Cancel()
         { ResetPending(); observed = read(); SetColor(observed); preview(observed); }
         private void LateUpdate()
@@ -118,7 +124,7 @@ namespace OC2ModSettings
         {
             if (released) return; released = true; ResetPending();
             Hex.Cancel(); exactAlpha.Cancel(); closed();
-            read = null; preview = commit = null; closed = null;
+            read = null; preview = null; commit = null; closed = null;
         }
         private void OnDisable() { Release(); }
         private static void Stretch(RectTransform rect, Vector2 min, Vector2 max)

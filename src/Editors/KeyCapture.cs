@@ -35,6 +35,7 @@ namespace OC2ModSettings
             if (Time.frameCount <= ignoreThroughFrame || (mode != Mode.GlobalToggle && toggle.Pressed)) return;
             if (Input.GetKeyUp(KeyCode.Escape) || (cancelButton != null && cancelButton.JustReleased()))
             { if (cancelButton != null) { cancelButton.ClaimPressEvent(); cancelButton.ClaimReleaseEvent(); } cancel(); return; }
+            if (mode == Mode.GlobalToggle && NativeShortcut.CommandModifierHeld) return;
             if (mode != Mode.GlobalToggle && (Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.Backspace)
                 || (Input.GetMouseButtonUp(0) && ClearButton != null && RectTransformUtility.RectangleContainsScreenPoint(
                     ClearButton.GetComponent<RectTransform>(), Input.mousePosition, EventCamera()))))

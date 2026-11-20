@@ -9,6 +9,15 @@ namespace OC2ModSettings
         private KeyCapture shortcutCapture;
         private string shortcutCaption;
         internal bool IsRecordingToggleKey { get { return shortcutCapture != null && shortcutCapture.isActiveAndEnabled; } }
+        internal bool IsEditingText
+        {
+            get
+            {
+                GameObject selected = Domain.currentSelectedGameObject;
+                NativeTextInput input = selected == null ? null : selected.GetComponent<NativeTextInput>();
+                return input != null && input.IsEditing;
+            }
+        }
 
         private void BuildShortcut(Transform body)
         {

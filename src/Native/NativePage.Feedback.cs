@@ -55,7 +55,7 @@ namespace OC2ModSettings
             if (litControl != null) litControl.Paint(true);
             if (litRow != null) litRow.Paint(true);
             if (help != null) ShowHelp(IsRecordingToggleKey
-                ? Texts.PressKey + ": " + ValueCodec.Format(Shortcut.Setting, NativeShortcut.DefaultKey) + ", F1–F12   ·   Esc: " + Texts.Cancel
+                ? Texts.PressKey + "   ·   Esc: " + Texts.Cancel
                 : row == null ? null : row.Row.Metadata.Description);
         }
     }

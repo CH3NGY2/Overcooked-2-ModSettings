@@ -219,7 +219,7 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         }
         VerifyLayout(page);
         yield return new WaitForEndOfFrame();
-        IEnumerator picker = VerifyShortcutPicker(page); while (picker.MoveNext()) yield return picker.Current;
+        IEnumerator capture = VerifyShortcutCapture(page); while (capture.MoveNext()) yield return capture.Current;
         IEnumerator clipping = VerifyTextClipping(page); while (clipping.MoveNext()) yield return clipping.Current;
         IEnumerator feedback = VerifyFeedback(page); while (feedback.MoveNext()) yield return feedback.Current;
         IEnumerator responsive = VerifyResponsiveRows(page); while (responsive.MoveNext()) yield return responsive.Current;
@@ -239,6 +239,11 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         for (int i = 0; i < 3; i++)
         {
             page.Hide(true, false); yield return null;
+            // The business-dialog and global shortcut cases can leave another native item
+            // selected. A scripted submit alone does not give its recipient native focus.
+            File.AppendAllText(Path.Combine(output, "entry-focus.txt"), "\nbefore repeat " + i + ": " + root.CachedEventSystem.currentSelectedGameObject);
+            button.Select(); yield return null; yield return null;
+            Check(root.CachedEventSystem.currentSelectedGameObject == button.gameObject, "chef entrance is focused before native submit " + i);
             ExecuteEvents.Execute(button.gameObject, new BaseEventData(root.CachedEventSystem), ExecuteEvents.submitHandler);
             yield return new WaitForSecondsRealtime(.35f);
             Check(page.gameObject.activeInHierarchy && Resources.FindObjectsOfTypeAll<NativePage>().Length == 1, "repeated open unique page " + i);

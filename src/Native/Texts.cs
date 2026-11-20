@@ -4,7 +4,7 @@ namespace OC2ModSettings
 {
     internal enum UiText
     {
-        Title, Search, Advanced, Defaults, Empty, Confirm, Cancel, Clear, Close, Refresh, Loading, ToggleKey,
+        Title, Search, Advanced, Defaults, Empty, Confirm, Cancel, Clear, Close, Refresh, Loading,
         Rebind, PressKey, InvalidValue, ReadOnly, Locked, Capture, PickColor, Hue, Opacity, ColorHint
     }
 
@@ -35,7 +35,6 @@ namespace OC2ModSettings
         internal static string Close { get { return Get(UiText.Close); } }
         internal static string Refresh { get { return Get(UiText.Refresh); } }
         internal static string Loading { get { return Get(UiText.Loading); } }
-        internal static string ToggleKey { get { return Get(UiText.ToggleKey); } }
         internal static string Rebind { get { return Get(UiText.Rebind); } }
         internal static string PressKey { get { return Get(UiText.PressKey); } }
         internal static string InvalidValue { get { return Get(UiText.InvalidValue); } }

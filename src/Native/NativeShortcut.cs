@@ -9,12 +9,14 @@ namespace OC2ModSettings
     internal sealed class NativeShortcut : IDisposable
     {
         internal const KeyCode DefaultKey = KeyCode.BackQuote;
+        internal static bool IsBindable(KeyCode key)
+        { return key == DefaultKey || (key >= KeyCode.F1 && key <= KeyCode.F12); }
+
         // BepInEx 5's AcceptableValueList<T> requires IEquatable<T>, which KeyCode lacks.
         private sealed class ToggleKeys : AcceptableValueBase
         {
             internal ToggleKeys() : base(typeof(KeyCode)) { }
-            public override bool IsValid(object value)
-            { return value is KeyCode && ((KeyCode)value == DefaultKey || ((KeyCode)value >= KeyCode.F1 && (KeyCode)value <= KeyCode.F12)); }
+            public override bool IsValid(object value) { return value is KeyCode && IsBindable((KeyCode)value); }
             public override object Clamp(object value) { return IsValid(value) ? value : DefaultKey; }
             public override string ToDescriptionString() { return "# Acceptable values: BackQuote, F1 through F12"; }
         }
@@ -36,13 +38,14 @@ namespace OC2ModSettings
         }
         internal KeyCode Key { get { return binding.Value; } }
         internal bool Pressed { get { return Input.GetKeyDown(Key); } }
+        internal void ConsumeCurrentFrame() { handledFrame = Time.frameCount; }
         // HUD Customizer filters this bool by reflection while its editor owns input.
         internal void Tick(bool pressed)
         {
             NativePage open = ActivePage;
-            if (pressed && handledFrame != Time.frameCount)
+            if (pressed && handledFrame != Time.frameCount && (open == null || !open.IsRecordingToggleKey))
             {
-                handledFrame = Time.frameCount;
+                ConsumeCurrentFrame();
                 if (open != null) { pending = false; open.Hide(true, false); return; }
                 pending = !pending;
             }

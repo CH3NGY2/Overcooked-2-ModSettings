@@ -67,13 +67,15 @@ public sealed partial class ModSettingsUnityTests
             page.Domain.SetSelectedGameObject(numeric.gameObject); yield return null; yield return null;
             numeric.Begin(); numeric.ChangeText("-"); int caret = numeric.Caret;
             byte[] before = File.ReadAllBytes(file.ConfigFilePath);
+            Transform footer = page.transform.Find("SettingsBody/ToggleShortcut");
+            string currentKey = ValueCodec.Format(Shortcut.Setting, Shortcut.Key);
             foreach (SupportedLanguages current in Enum.GetValues(typeof(SupportedLanguages)))
             {
                 testLanguage = current; yield return new WaitForSecondsRealtime(.6f); yield return null;
                 Check(Caption(entryButton.transform) == Texts.Title, "native entry follows " + current);
                 Check(Caption(page.transform.Find("SettingsBody/HeaderBacker/Header")) == Texts.Title && page.MenuName == Texts.Title, "cached banner follows " + current);
                 Check(Caption(page.transform.Find("SettingsBody/CloseModSettings")) == Texts.Close && Caption(search.transform) == Texts.Search, "cached close/search follow " + current);
-                Check(Caption(page.transform.Find("SettingsBody/ToggleShortcut")).StartsWith(Texts.ToggleKey + " · "), "shortcut footer follows " + current);
+                Check(Caption(footer) == currentKey, "idle shortcut shows only the key in " + current);
                 T17Button[] toolbar = page.Right.Content.GetComponentsInChildren<T17Button>();
                 Check(Caption(toolbar[0].transform).StartsWith(Texts.Advanced) && Caption(toolbar[1].transform) == Texts.Defaults
                     && Caption(toolbar[2].transform) == Texts.Refresh, "toolbar follows " + current);
@@ -97,6 +99,13 @@ public sealed partial class ModSettingsUnityTests
             }
             numeric.Cancel();
             Check(Convert.ToBase64String(before) == Convert.ToBase64String(File.ReadAllBytes(file.ConfigFilePath)), "all game language changes leave config file untouched");
+            Submit(footer, page); yield return null; yield return null;
+            Check(page.IsRecordingToggleKey && Caption(footer) == Texts.PressKey, "listening prompt uses the current game language");
+            testLanguage = SupportedLanguages.French; yield return new WaitForSecondsRealtime(.4f); yield return null;
+            Check(page.IsRecordingToggleKey && page.Domain.IsDisabled() && Caption(footer) == Texts.PressKey
+                && Caption(page.transform.Find("SettingsBody/Explanation")).Contains(Texts.Cancel), "game language refresh translates the active shortcut prompt without cancelling it");
+            ScreenCapture.CaptureScreenshot(Path.Combine(output, "shortcut-recording-french.png")); yield return new WaitForEndOfFrame(); yield return null;
+            page.Cancel(); yield return null; yield return null;
             testLanguage = SupportedLanguages.English; yield return new WaitForSecondsRealtime(.4f);
             Submit(page.Right.Content.Find("Setting_Language_Language/Dropdown"), page); yield return null; yield return null;
             Submit(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_1"), page);

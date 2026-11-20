@@ -59,8 +59,7 @@ namespace OC2ModSettings
                 BuildSettings(false, false); contentBuilt = true;
                 if (choice != null)
                 {
-                    if (ReferenceEquals(Shortcut.Setting.Entry, choice.Entry)) OpenShortcutChoices();
-                    else foreach (EditorRow editor in editors)
+                    foreach (EditorRow editor in editors)
                         if (ReferenceEquals(editor.Row.Entry, choice.Entry)) { editor.OpenChoices(); break; }
                     Overlay.RestoreChoice(choice);
                 }
@@ -336,7 +335,7 @@ namespace OC2ModSettings
             ModMemory memory = active == null ? null : PageMemory.For(active.Guid);
             Right.Content.anchoredPosition = new Vector2(0, memory == null ? 0 : Mathf.Clamp(memory.Scroll, 0, Mathf.Max(0, Right.Content.rect.height - Right.Viewport.rect.height)));
             if (preserveSearch) yield break;
-            if (Overlay.IsOpen || (!focusRight && Domain != null && Domain.currentSelectedGameObject == shortcutButton.gameObject)) yield break;
+            if (Overlay.IsOpen || IsRecordingToggleKey || (!focusRight && Domain != null && Domain.currentSelectedGameObject == shortcutButton.gameObject)) yield break;
             Selectable target = null;
             if (focusRight)
             {

@@ -134,6 +134,7 @@ namespace OC2ModSettings
             if (Time.frameCount <= cancelHandledFrame + 1) return;
             cancelHandledFrame = Time.frameCount;
             if (Overlay.IsOpen) { Overlay.Close(); return; }
+            if (EndShortcutCapture()) return;
             if (search != null && search.HasPending) { search.Cancel(); return; }
             foreach (EditorRow editor in editors) if (editor.CancelPending()) return;
             if (onRight) { FocusTab(); return; }
@@ -205,7 +206,7 @@ namespace OC2ModSettings
             language = Localization.GetLanguage(); MenuName = Texts.Title;
             NativeUi.Label(transform.Find("SettingsBody/HeaderBacker/Header"), Texts.Title);
             search.SetPlaceholder(Texts.Search); NativeUi.Label(close.transform, Texts.Close);
-            RefreshShortcutLanguage();
+            RefreshShortcutKey();
             if (advancedButton != null) NativeUi.Label(advancedButton.transform, Texts.Advanced + (PageMemory.Advanced ? " ✓" : ""));
             if (defaultsButton != null) NativeUi.Label(defaultsButton.transform, Texts.Defaults);
             if (refreshButton != null) NativeUi.Label(refreshButton.transform, Texts.Refresh);
@@ -252,6 +253,7 @@ namespace OC2ModSettings
         }
         private void CancelEdits(bool preserveSearch)
         {
+            EndShortcutCapture();
             if (Overlay != null) Overlay.Close();
             if (search != null && !preserveSearch) search.Cancel();
             foreach (EditorRow editor in editors) editor.CancelPending();

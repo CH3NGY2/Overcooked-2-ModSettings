@@ -4,7 +4,7 @@
 
 ## 安装与使用
 
-运行 `scripts/build.ps1`，将 `bin/Release/OC2ModSettings.dll` 放进游戏 `BepInEx/plugins`。需要游戏已有 BepInEx 5 / HarmonyX；不需要 Configuration Manager、DIYLevel 或 FastInit。构建不会自动部署。
+从 [GitHub Release](https://github.com/CH3NGYZ/Overcooked-2-ModSettings/releases/latest) 下载运行包，解压后将 `OC2ModSettings.dll` 放进游戏 `BepInEx/plugins`，重启游戏。需要 BepInEx 5 / HarmonyX；不需要 Configuration Manager、DIYLevel 或 FastInit。也可以用 `scripts/build.ps1` 自行构建，产物位于 `bin/Release/`，不会自动部署。
 
 默认按 **反引号／波浪号键（`KeyCode.BackQuote`）** 开关页面。左下角只显示当前键；点一下，按字母、数字、标点、小键盘数字／运算键或 F 键等非保留单键，立即保存到 `Navigation.ToggleKey`。Ctrl、Alt、Shift、Windows／Command、锁定键、Tab、空格、导航／编辑／系统键和鼠标、手柄不参与录入；Esc 取消。录入完成后，再按一次新键才会开关。按住 Ctrl、Alt 或 Windows／Command 时不触发全局开关。在本页输入框里，绑定的普通字符键仍可正常输入；默认反引号和 F 键保留直接关闭页面的行为。
 

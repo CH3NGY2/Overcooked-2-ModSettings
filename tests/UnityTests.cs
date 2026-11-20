@@ -212,6 +212,7 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         }
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-modSettingsTextEditingOnly") >= 0)
         {
+            IEnumerator focusOnly = VerifyTextFocus(page); while (focusOnly.MoveNext()) yield return focusOnly.Current;
             IEnumerator liveOnly = VerifyImmediateEditing(page); while (liveOnly.MoveNext()) yield return liveOnly.Current;
             IEnumerator textOnly = VerifyTextSelection(page); while (textOnly.MoveNext()) yield return textOnly.Current;
             IEnumerator sortOnly = VerifyCategoryOrder(page); while (sortOnly.MoveNext()) yield return sortOnly.Current;
@@ -231,6 +232,7 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         IEnumerator types = VerifyTypeEditors(page); while (types.MoveNext()) yield return types.Current;
         IEnumerator immediate = VerifyImmediateEditing(page); while (immediate.MoveNext()) yield return immediate.Current;
         IEnumerator selection = VerifyTextSelection(page); while (selection.MoveNext()) yield return selection.Current;
+        IEnumerator textFocus = VerifyTextFocus(page); while (textFocus.MoveNext()) yield return textFocus.Current;
         IEnumerator categories = VerifyCategoryOrder(page); while (categories.MoveNext()) yield return categories.Current;
         IEnumerator colors = VerifyColorPicker(page); while (colors.MoveNext()) yield return colors.Current;
         IEnumerator actions = VerifyActions(page); while (actions.MoveNext()) yield return actions.Current;

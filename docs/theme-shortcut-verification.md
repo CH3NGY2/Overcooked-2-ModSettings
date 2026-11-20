@@ -2,6 +2,8 @@
 
 日期：2026-11-20。实现版本 1.2.0，公共 API v1。
 
+本文保留主题取色与原页脚下拉的测量。当前页脚改为点击后录入，见[快捷键录入验证](shortcut-capture-verification.md)。
+
 ## 取色和快捷键实现
 
 - 参考 OtherMOD 的 `Overcooked-2-HudCustomization`（本地 `fee0f7a`）：`src/Editing/HudNativeAssets.cs` 从已实例化的 `GameOptions/SettingsBody/ContentPC/Viewport/Content/ScreenAdjuster` 取得 `targetGraphic` 的按钮 Sprite。它用 `Graphics.Blit` 和 `ReadPixels` 复制可能不允许 CPU 读取的按钮贴图，因此会继承玩家替换的贴图。当前所查版本的 `HudNativeUi.cs` 通过提亮该贴图表现悬停，没有单独解析原生高亮色。

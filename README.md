@@ -6,7 +6,7 @@
 
 运行 `scripts/build.ps1`，将 `bin/Release/OC2ModSettings.dll` 放进游戏 `BepInEx/plugins`。需要游戏已有 BepInEx 5 / HarmonyX；不需要 Configuration Manager、DIYLevel 或 FastInit。构建不会自动部署。
 
-默认按 **反引号／波浪号键（`KeyCode.BackQuote`）** 开关页面，按住 Shift 也使用同一个键。左下角的 **开关快捷键** 下拉可换成 F1–F12，选择后立即生效并保存到 `Navigation.ToggleKey`。首次成功读取存档且主菜单可交互后，一次缓存原生界面素材并创建独立常驻画布与输入域；此后主菜单、本地街机大厅、厨房、加载中、原生弹窗打开或场景菜单暂不存在时均可用当前快捷键开关。首次门禁前按键只记住请求，再按一次取消。页面内编辑文本或捕获组合键时，当前开关键直接关闭整页并取消未确认内容。关闭释放自己持有的菜单/玩家输入令牌，保留底层菜单和弹窗状态；从厨师入口打开则回到入口。厨房中不暂停世界或联机流程。Unity 主线程同步阻塞期间仍无法处理新按键或渲染新帧。
+默认按 **反引号／波浪号键（`KeyCode.BackQuote`）** 开关页面，按住 Shift 也使用同一个键。左下角的小按钮只显示当前键。点一下，按反引号或 F1–F12，立即更新 `Navigation.ToggleKey`；按 Esc 取消。录入本身不会开关面板，再按一次新键才会开关。首次成功读取存档且主菜单可交互后，一次缓存原生界面素材并创建独立常驻画布与输入域；此后主菜单、本地街机大厅、厨房、加载中、原生弹窗打开或场景菜单暂不存在时均可用当前快捷键开关。首次门禁前按键只记住请求，再按一次取消。页面内编辑文本或其他配置的按键时，当前开关键直接关闭整页并取消未确认内容。关闭释放自己持有的菜单/玩家输入令牌，保留底层菜单和弹窗状态；从厨师入口打开则回到入口。厨房中不暂停世界或联机流程。Unity 主线程同步阻塞期间仍无法处理新按键或渲染新帧。
 
 左栏列出已加载且有可见配置或已注册业务动作的 MOD；`com.ch3ngyz.plugin.HostUtilities`存在时固定第一行，不显示图钉，也不参与置顶；其他置顶项统一在它下面，然后是普通项，每组按名称排序，同名按 GUID 稳定排列。没有HostUtilities时不生成空占位。悬停和焦点移动只高亮，点击/确认才激活。其他MOD右侧使用体验优化 MOD 同款图钉，悬停或聚焦显示，置顶后金色常显；置顶按 GUID 保存在公共服务自己的 `Navigation.PinnedMods`，重启保留。点击图钉不切换当前 MOD。右栏支持分类、当前 MOD 搜索、高级项、默认值和刷新。左右各有原生可拖动竖向滚动条，独立滚动；会话内记住最后选择、各 MOD 的右栏滚动和焦点。
 
@@ -51,7 +51,7 @@ KeyCode 左侧按钮展开单键候选二级菜单，去除枚举别名重复项
 - `scripts/test-unity.ps1 -OpeningPerformance`：真实入口首次/六次重复打开耗时、观测帧间隔、控件身份、隐藏期间值/结构变化、自定义编辑器和首次加载取消回归；原始数据写入 `opening-performance.txt`。
 - `scripts/test-unity.ps1 -WithoutFastInit -FixtureCount 30 -TextEditingOnly`：即时搜索、无回车写盘、非法草稿/底部提示、两种自动保存策略的写盘失败，以及鼠标选区和分区顺序专项。
 - `scripts/test-unity.ps1 -WithoutFastInit -FixtureCount 3 -LocalizationOnly`：覆盖真实语言API的专项，检查12语现有控件、独立MOD语言下拉刷新、候选重排、编辑草稿和弹层输入租约；测试不写玩家语言设置，实际字形仍需检查截图。
-- `scripts/test-unity.ps1 -WithoutFastInit -FixtureCount 3 -ThemeFixture`：只在测试进程内重着色已加载的原生按钮贴图，验证粉底、蓝高亮及白色滑条抓手；不修改磁盘上的 bundle。快捷键和取色证据见[主题与快捷键验证](docs/theme-shortcut-verification.md)。
+- `scripts/test-unity.ps1 -WithoutFastInit -FixtureCount 3 -ThemeFixture`：只在测试进程内重着色已加载的原生按钮贴图，验证粉底、蓝高亮及白色滑条抓手；不修改磁盘上的 bundle。取色证据见[主题与快捷键验证](docs/theme-shortcut-verification.md)，当前页脚按钮见[快捷键录入验证](docs/shortcut-capture-verification.md)。
 - `scripts/test-shared.ps1`：临时编译同版/异版/混合内置副本，真实 BepInEx 启动选优。测试版本只存在于忽略目录。
 - `scripts/test-shared.ps1 -BuildOnly`：仅验证四份源码内置程序集编译，不安装或启动游戏。
 

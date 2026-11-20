@@ -1,12 +1,12 @@
-# 原生 MOD 设置 1.2.0
+# 原生 MOD 设置 1.2.1
 
 《胡闹厨房 2》Windows Steam / Unity Mono 的公共设置页面。入口位于主菜单 **厨师 → MOD 设置**，在“选择厨师”下方。GUID 为 `com.ch3ngyz.plugin.overcooked2.modsettings`。
 
 ## 安装与使用
 
-从 [GitHub Release](https://github.com/CH3NGYZ/Overcooked-2-ModSettings/releases/latest) 下载运行包，解压后将 `OC2ModSettings.dll` 放进游戏 `BepInEx/plugins`，重启游戏。需要 BepInEx 5 / HarmonyX；不需要 Configuration Manager、DIYLevel 或 FastInit。也可以用 `scripts/build.ps1` 自行构建，产物位于 `bin/Release/`，不会自动部署。
+正式版本可从 [GitHub Release](https://github.com/CH3NGYZ/Overcooked-2-ModSettings/releases/latest) 下载。解压后将 `OC2ModSettings.dll` 放进游戏 `BepInEx/plugins`，重启游戏。需要 BepInEx 5 / HarmonyX；不需要 Configuration Manager、DIYLevel 或 FastInit。也可以用 `scripts/build.ps1` 自行构建，产物位于 `bin/Release/`，不会自动部署。标题条右侧显示实际加载的插件版本；点搜索框右边的「×」可清空搜索并继续输入。
 
-默认按 **反引号／波浪号键（`KeyCode.BackQuote`）** 开关页面。左下角只显示当前键；点一下，按字母、数字、标点、小键盘数字／运算键或 F 键等非保留单键，立即保存到 `Navigation.ToggleKey`。Ctrl、Alt、Shift、Windows／Command、锁定键、Tab、空格、导航／编辑／系统键和鼠标、手柄不参与录入；Esc 取消。录入完成后，再按一次新键才会开关。按住 Ctrl、Alt 或 Windows／Command 时不触发全局开关。在本页输入框里，绑定的普通字符键仍可正常输入；默认反引号和 F 键保留直接关闭页面的行为。
+默认按 **反引号／波浪号键（`KeyCode.BackQuote`）** 开关页面。与左栏对齐的快捷键按钮只显示当前键；点一下，按字母、数字、标点、小键盘数字／运算键或 F 键等非保留单键，立即保存到 `Navigation.ToggleKey`。Ctrl、Alt、Shift、Windows／Command、锁定键、Tab、空格、导航／编辑／系统键和鼠标、手柄不参与录入；Esc 取消。录入完成后，再按一次新键才会开关。按住 Ctrl、Alt 或 Windows／Command 时不触发全局开关。在本页输入框里，绑定的普通字符键仍可正常输入；默认反引号和 F 键保留直接关闭页面的行为。
 
 首次成功读取存档且主菜单可交互后，一次缓存原生界面素材并创建独立常驻画布与输入域；此后主菜单、本地街机大厅、厨房、加载中、原生弹窗打开或场景菜单暂不存在时均可用当前快捷键开关。首次门禁前按键只记住请求，再按一次取消。关闭释放自己持有的菜单/玩家输入令牌，保留底层菜单和弹窗状态；从厨师入口打开则回到入口。厨房中不暂停世界或联机流程。Unity 主线程同步阻塞期间仍无法处理新按键或渲染新帧。
 
@@ -24,7 +24,7 @@ KeyCode 左侧按钮展开单键候选二级菜单，去除枚举别名重复项
 
 返回顺序：弹层/捕获 → 当前编辑/未保存预览 → 左栏 → 关闭页面并回到入口。点击设置面板外的上下空白可关闭整页，面板内空白保留；二级菜单存在时，框外点击只关闭该弹层。遮罩覆盖整个画布，避免点击穿透，捕获窗口关闭时释放输入。原生游戏 OptionsData 的重置/保存逻辑不参与本页面。
 
-方向导航：普通MOD行向右进入图钉，再向右进入当前 MOD 的设置；固定首行直接向右进入设置。图钉向左回到所属行，设置在未消费左方向时回到当前 MOD 行。厨师入口悬停/选中显示原生高亮。搜索框固定在蓝色大标题右侧，关闭按钮在搜索框右侧且等高，左右方向可互相导航。分区标题居中并带分隔，子项缩进；选项标题和分量标题使用白色，名称宽度按实际字形选择24%/32%/40%/49%档位，与操作区间隔整行2%。超长名称在49%内换行并增加行高，保持22号字。普通及颜色行最少68 UI、向量最少88 UI。为避免不同名称档位造成锯齿，开关、改键、恢复默认、选色和滑条精确输入统一使用整行11.76%的宽度，按钮列从右向左对齐；列间隔统一采用最宽操作区的2%，即整行1.48%，不再按单行名称长度变化。文本/下拉和滑条填满余量，隐藏默认按钮后收回空间，行旁业务按钮挤压输入至160 UI以下时改为续行。窄按钮允许文案缩至12号，开关图标仍为64×64 UI。
+方向导航：普通MOD行向右进入图钉，再向右进入当前 MOD 的设置；固定首行直接向右进入设置。图钉向左回到所属行，设置在未消费左方向时回到当前 MOD 行。厨师入口悬停/选中显示原生高亮。蓝色大标题右侧从左到右是搜索框、清空「×」和关闭，三个控件等高，左右方向依次切换。分区标题居中并带分隔，子项缩进；选项标题和分量标题使用白色，名称宽度按实际字形选择24%/32%/40%/49%档位，与操作区间隔整行2%。超长名称在49%内换行并增加行高，保持22号字。普通及颜色行最少68 UI、向量最少88 UI。为避免不同名称档位造成锯齿，开关、改键、恢复默认、选色和滑条精确输入统一使用整行11.76%的宽度，按钮列从右向左对齐；列间隔统一采用最宽操作区的2%，即整行1.48%，不再按单行名称长度变化。文本/下拉和滑条填满余量，隐藏默认按钮后收回空间，行旁业务按钮挤压输入至160 UI以下时改为续行。窄按钮允许文案缩至12号，开关图标仍为64×64 UI。
 
 搜索、输入、下拉、开关和业务按钮跟随游戏主题的普通色与高亮色，选项行和分区背景由普通色派生。首次过门禁时从游戏已加载的原生菜单按钮取色并缓存；修改了对应按钮贴图的主题也适用，无法取色时回退蓝底、橙色高亮。更换 bundle 后需重启游戏。分区标题使用白色；滑条轨道高亮时抓手始终白色，色板的实际颜色与渐变保持真实色值。悬停子选项的标题或空白区域时只高亮整行，移到行内控件时取消整行高亮，只亮该控件；鼠标与方向焦点共用一个页面反馈状态。底部显示当前选项的原 Description，缺失时为空，验证/保存错误仍显示真实错误；已移除固定保存说明。
 
@@ -57,4 +57,4 @@ KeyCode 左侧按钮展开单键候选二级菜单，去除枚举别名重复项
 - `scripts/test-shared.ps1`：临时编译同版/异版/混合内置副本，真实 BepInEx 启动选优。测试版本只存在于忽略目录。
 - `scripts/test-shared.ps1 -BuildOnly`：仅验证四份源码内置程序集编译，不安装或启动游戏。
 
-证据与覆盖限制见 [语言与下拉刷新验证](docs/localization-verification.md)、[SDK验证](docs/sdk-verification.md)、[验证记录](docs/verification.md)、[即时输入和校验反馈](docs/immediate-input-verification.md) 和 [常驻画布、字体及遮罩验证](docs/global-overlay-verification.md)。物理设备、联机和其他平台需单独验证。实机脚本拒绝接管已有玩家游戏，只结束带本轮唯一标记的测试进程。完整场会故意抛出`fixture action failure`及`fixture predicate failure`，验证业务动作异常隔离；结果以同轮`result.txt`及恢复核对为准。
+证据与覆盖限制见 [标题、搜索清空与快捷键对齐](docs/panel-header-verification.md)、[语言与下拉刷新验证](docs/localization-verification.md)、[SDK验证](docs/sdk-verification.md)、[验证记录](docs/verification.md)、[即时输入和校验反馈](docs/immediate-input-verification.md) 和 [常驻画布、字体及遮罩验证](docs/global-overlay-verification.md)。物理设备、联机和其他平台需单独验证。实机脚本拒绝接管已有玩家游戏，只结束带本轮唯一标记的测试进程。完整场会故意抛出`fixture action failure`及`fixture predicate failure`，验证业务动作异常隔离；结果以同轮`result.txt`及恢复核对为准。

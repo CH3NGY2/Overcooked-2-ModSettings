@@ -36,7 +36,7 @@ namespace OC2ModSettings
                 delegate { Close(); selected(shortcut ? (object)new KeyboardShortcut(KeyCode.None) : KeyCode.None); }, page);
             NativeUi.Box(clear.GetComponent<RectTransform>(), 30, 160, 260, 48); clear.SetEventSystem(page.Domain);
             capture = root.gameObject.AddComponent<KeyCapture>();
-            capture.Initialize(page.Domain, shortcut, delegate(object value) { Close(); selected(value); }, page.CaptureCancelled);
+            capture.Initialize(page, shortcut, delegate(object value) { Close(); selected(value); }, page.CaptureCancelled);
             capture.ClearButton = clear;
         }
         private RectTransform Begin(string title)
@@ -99,22 +99,23 @@ namespace OC2ModSettings
             KeyCode.LeftAlt, KeyCode.RightAlt, KeyCode.LeftCommand, KeyCode.RightCommand };
         private Suppressor suppressor;
         private T17EventSystem domain;
+        private NativeShortcut toggle;
         private bool shortcut;
         private int startFrame;
         private Action<object> selected;
         private Action cancel;
         private ILogicalButton cancelButton;
         internal T17Button ClearButton;
-        internal void Initialize(T17EventSystem system, bool isShortcut, Action<object> result, Action cancelled)
+        internal void Initialize(NativePage page, bool isShortcut, Action<object> result, Action cancelled)
         {
-            domain = system; shortcut = isShortcut; selected = result; cancel = cancelled; startFrame = Time.frameCount;
+            domain = page.Domain; toggle = page.Shortcut; shortcut = isShortcut; selected = result; cancel = cancelled; startFrame = Time.frameCount;
             cancelButton = PlayerInputLookup.GetEngagedButton(PlayerInputLookup.LogicalButtonID.UICancel, PlayerInputLookup.Player.One, PadSide.Both);
             if (domain != null) suppressor = domain.Disable(this);
         }
         private void Update()
         {
             if (Time.frameCount <= startFrame + 1) return;
-            if (Input.GetKeyDown(KeyCode.BackQuote)) return;
+            if (toggle.Pressed) return;
             if (Input.GetKeyUp(KeyCode.Escape) || (cancelButton != null && cancelButton.JustReleased()))
             { if (cancelButton != null) { cancelButton.ClaimPressEvent(); cancelButton.ClaimReleaseEvent(); } cancel(); return; }
             if (Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.Backspace)
@@ -131,7 +132,7 @@ namespace OC2ModSettings
         }
         internal void AcceptKey(KeyCode key, KeyCode[] modifiers)
         {
-            if (!enabled || key == KeyCode.None || key == KeyCode.Escape || key == KeyCode.BackQuote) return;
+            if (!enabled || key == KeyCode.None || key == KeyCode.Escape || key == toggle.Key) return;
             if (shortcut && Array.IndexOf(Modifiers, key) >= 0) return;
             selected(shortcut ? (object)new KeyboardShortcut(key, modifiers) : key);
         }

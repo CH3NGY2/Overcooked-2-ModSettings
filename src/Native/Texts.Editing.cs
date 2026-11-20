@@ -7,6 +7,7 @@ namespace OC2ModSettings
         private static void AddEditing(Dictionary<UiText, string[]> t)
         {
             // Same order as SupportedLanguages. Each message owns all twelve translations.
+            t.Add(UiText.ToggleKey, new string[] { "Open / close key", "Touche d’ouverture", "Tasto apertura/chiusura", "Taste zum Öffnen/Schließen", "Tecla para abrir/cerrar", "Клавиша открытия/закрытия", "Tecla para abrir/fechar", "Klawisz otwórz/zamknij", "开关快捷键", "開閉キー", "열기/닫기 키", "開關快捷鍵" });
             t.Add(UiText.Rebind, new string[] { "Rebind", "Changer la touche", "Cambia tasto", "Taste ändern", "Cambiar tecla", "Сменить клавишу", "Alterar tecla", "Zmień klawisz", "改键", "キー変更", "키 변경", "改鍵" });
             t.Add(UiText.PressKey, new string[] { "Press a key", "Appuyez sur une touche", "Premi un tasto", "Taste drücken", "Pulsa una tecla", "Нажмите клавишу", "Pressione uma tecla", "Naciśnij klawisz", "请按键", "キーを押してください", "키를 누르세요", "請按鍵" });
             t.Add(UiText.InvalidValue, new string[] { "Invalid value", "Valeur incorrecte", "Valore non valido", "Ungültiger Wert", "Valor no válido", "Недопустимое значение", "Valor inválido", "Nieprawidłowa wartość", "数值有误", "値が正しくありません", "잘못된 값입니다", "數值有誤" });

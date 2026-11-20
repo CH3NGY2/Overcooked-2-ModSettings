@@ -18,7 +18,7 @@ namespace OC2ModSettings
         {
             page.Overlay.Close(); CancelKeyCapture();
             keyCapture = Root.gameObject.AddComponent<KeyCapture>();
-            keyCapture.Initialize(page.Domain, false,
+            keyCapture.Initialize(page, false,
                 delegate(object value) { CancelKeyCapture(); Commit(value); },
                 delegate { CancelKeyCapture(); page.CaptureCancelled(); });
             RefreshKeyCapture();

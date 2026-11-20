@@ -1,4 +1,6 @@
 using System;
+using BepInEx.Configuration;
+using OC2ModSettings.SDK;
 using UnityEngine;
 
 namespace OC2ModSettings
@@ -6,12 +8,35 @@ namespace OC2ModSettings
     // Readiness is latched once. Loading, profile reloads and dialogs cannot revoke it.
     internal sealed class NativeShortcut : IDisposable
     {
+        internal const KeyCode DefaultKey = KeyCode.BackQuote;
+        // BepInEx 5's AcceptableValueList<T> requires IEquatable<T>, which KeyCode lacks.
+        private sealed class ToggleKeys : AcceptableValueBase
+        {
+            internal ToggleKeys() : base(typeof(KeyCode)) { }
+            public override bool IsValid(object value)
+            { return value is KeyCode && ((KeyCode)value == DefaultKey || ((KeyCode)value >= KeyCode.F1 && (KeyCode)value <= KeyCode.F12)); }
+            public override object Clamp(object value) { return IsValid(value) ? value : DefaultKey; }
+            public override string ToDescriptionString() { return "# Acceptable values: BackQuote, F1 through F12"; }
+        }
+        private readonly ConfigEntry<KeyCode> binding;
+        internal readonly SettingRow Setting;
         private readonly ModSettingsPlugin plugin;
         private GlobalSettingsHost host;
         private NativePage page;
         private bool pending;
         private int handledFrame = -1;
-        internal NativeShortcut(ModSettingsPlugin owner) { plugin = owner; }
+        internal NativeShortcut(ModSettingsPlugin owner)
+        {
+            plugin = owner;
+            binding = owner.Config.Bind("Navigation", "ToggleKey", DefaultKey, new ConfigDescription(
+                "Key to open or close MOD Settings. Change it in the page footer.", new ToggleKeys(),
+                new ModSettingsAttributes { Browsable = false }));
+            Setting = new SettingRow { Entry = binding, Metadata = EntryMetadata.Read(binding, null) };
+            Setting.Metadata.Format = delegate(object value) { return (KeyCode)value == DefaultKey ? "` / ~" : value.ToString(); };
+        }
+        internal KeyCode Key { get { return binding.Value; } }
+        internal bool Pressed { get { return Input.GetKeyDown(Key); } }
+        // HUD Customizer filters this bool by reflection while its editor owns input.
         internal void Tick(bool pressed)
         {
             NativePage open = ActivePage;
@@ -29,7 +54,7 @@ namespace OC2ModSettings
                     if (!NativeHooks.Ready(root)) return;
                     NativePageTemplate.Capture(root);
                     host = new GlobalSettingsHost(root.CurrentGamepadUser);
-                    page = NativePage.Create(host, plugin.Catalog);
+                    page = NativePage.Create(host, plugin.Catalog, this);
                 }
                 if (pending) { Open(); pending = false; }
                 if (ActivePage != null) { page.MaintainInput(); host.Tick(); }

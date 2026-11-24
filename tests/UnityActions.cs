@@ -20,6 +20,7 @@ public sealed partial class ModSettingsUnityTests
         int calls = 0, attachedCalls = 0, thread = Thread.CurrentThread.ManagedThreadId;
         bool enabled = false, onMain = false;
         Dictionary<string, object> descriptor = ActionDescriptor("检查更新", delegate { calls++; onMain = Thread.CurrentThread.ManagedThreadId == thread; });
+        descriptor["ButtonLabel"] = "检查\n更新";
         descriptor["CanExecute"] = new Func<bool>(delegate { return enabled; });
         object selectedService = BepInEx.Bootstrap.Chainloader.PluginInfos[ModSettingsPlugin.Guid].Instance;
         MethodInfo registerAction = selectedService.GetType().GetMethod("RegisterActionV1", BindingFlags.Instance | BindingFlags.Public);
@@ -32,8 +33,9 @@ public sealed partial class ModSettingsUnityTests
         yield return new WaitForSecondsRealtime(.35f);
         Transform row = page.Right.Content.Find("Setting_@Action_update");
         T17Button action = row.Find("Action_update").GetComponent<T17Button>();
-        Check(action.GetComponentInChildren<T17Text>().text == "检查更新" && !action.interactable && row.Find("Default") == null,
-            "standalone action copies descriptor and starts disabled without a default button");
+        Check(row.Find("Name/Text").GetComponent<T17Text>().text == "检查更新"
+            && action.GetComponentInChildren<T17Text>().text == "检查\n更新" && !action.interactable && row.Find("Default") == null,
+            "standalone action keeps the title separate from its caption and starts disabled without a default button");
         enabled = true; yield return new WaitForSecondsRealtime(.3f);
         Check(action.interactable, "CanExecute changes refresh on main thread without a config notification");
         page.Right.Reveal(row as RectTransform); yield return null; yield return null;

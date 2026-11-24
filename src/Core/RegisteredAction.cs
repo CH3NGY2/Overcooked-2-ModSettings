@@ -6,7 +6,7 @@ namespace OC2ModSettings
 {
     internal sealed class RegisteredAction
     {
-        internal string Owner, Id, Name, Description, Category;
+        internal string Owner, Id, Name, ButtonLabel, Description, Category;
         internal int Order;
         internal int? CategoryOrder;
         internal bool ClosePage;
@@ -24,7 +24,9 @@ namespace OC2ModSettings
                 || !descriptor.TryGetValue("Execute", out execute) || !(execute is Action)
                 || !descriptor.TryGetValue("DisplayName", out name) || !(name is string) || string.IsNullOrEmpty((string)name))
                 throw new ArgumentException("Action v1 requires Version=1, DisplayName and Action Execute.");
+            string buttonLabel = Optional<string>(descriptor, "ButtonLabel", null);
             return new RegisteredAction { Owner = owner, Id = id, Name = (string)name, Execute = (Action)execute,
+                ButtonLabel = string.IsNullOrEmpty(buttonLabel) ? (string)name : buttonLabel,
                 Description = Optional(descriptor, "Description", ""), Category = Optional(descriptor, "Category", "General"),
                 Order = Optional(descriptor, "Order", 0), ClosePage = Optional(descriptor, "ClosePage", false),
                 CategoryOrder = Optional<int?>(descriptor, "CategoryOrder", null),

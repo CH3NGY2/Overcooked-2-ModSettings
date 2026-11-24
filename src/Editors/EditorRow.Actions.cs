@@ -12,12 +12,12 @@ namespace OC2ModSettings
             foreach (RegisteredAction action in Row.Actions)
             {
                 RegisteredAction captured = action;
-                actionButtons.Add(Button("Action_" + action.Id, action.Name, 0, 1, delegate { RunAction(captured); }));
+                actionButtons.Add(Button("Action_" + action.Id, action.ButtonLabel, 0, 1, delegate { RunAction(captured); }));
             }
             if (Row.Action != null)
             {
                 RegisteredAction action = Row.Action;
-                actionButtons.Add(Button("Action_" + action.Id, action.Name, 0, 1, delegate { RunAction(action); }));
+                actionButtons.Add(Button("Action_" + action.Id, action.ButtonLabel, 0, 1, delegate { RunAction(action); }));
             }
         }
         private bool ActionEnabled(RegisteredAction action)

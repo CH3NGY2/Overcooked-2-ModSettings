@@ -60,6 +60,12 @@ internal static partial class CoreTests
             RegisteredAction action = RegisteredAction.Read("owner", "action", actionSpec);
             actionSpec["DisplayName"] = "mutated";
             Check(action.Name == "Business" && action.Entry == null && action.Metadata().HideDefault, "actions copy descriptors and require no config entry");
+            Check(action.ButtonLabel == "Business", "an action without a custom caption uses its title");
+            actionSpec["ButtonLabel"] = "First\nSecond";
+            RegisteredAction captioned = RegisteredAction.Read("owner", "action", actionSpec);
+            actionSpec["ButtonLabel"] = "mutated again";
+            Check(captioned.Metadata().Name == "mutated" && captioned.ButtonLabel == "First\nSecond",
+                "custom caption is copied and does not change the row title or searchable name");
             SettingRow actionRow = new SettingRow { Action = action, Metadata = action.Metadata() };
             Check(!ValueCodec.Editable(actionRow) && !ConfigCommit.Apply(actionRow, true).Success, "business rows cannot be parsed or committed as configuration");
             rejected = false; try { RegisteredAction.Read("owner", "bad\nid", actionSpec); } catch (ArgumentException) { rejected = true; }

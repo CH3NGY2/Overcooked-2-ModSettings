@@ -67,7 +67,8 @@ Color行保留Hex、棋盘颜色预览和“选色”按钮。弹层有二维饱
 | 键 | 类型与含义 |
 |---|---|
 | `Version` | 必填 `int` 1 |
-| `DisplayName` | 必填非空 `string`，按钮及独立行名称 |
+| `DisplayName` | 必填非空 `string`，动作名称，用于独立行标题、搜索和错误提示 |
+| `ButtonLabel` | 可选 `string`，只用于按钮，可包含 `\n`；未提供或为空时取 `DisplayName` |
 | `Execute` | 必填 `Action`，Unity主线程业务回调 |
 | `Description` | 可选 `string`，说明/搜索 |
 | `Category` | 可选 `string`，独立行分类，默认 `General` |
@@ -77,7 +78,7 @@ Color行保留Hex、棋盘颜色预览和“选色”按钮。弹层有二维饱
 | `CanExecute` | 可选 `Func<bool>`，主线程约每0.2秒及点击前检查，返回false禁用；应轻量、无I/O |
 | `ClosePage` | 可选 `bool`，默认false；true时先经原生Hide释放公共页菜单、弹层、编辑和玩家输入，再同步执行回调 |
 
-ownerGuid/actionId须非空且不含换行。字典在注册时复制，更新文案/状态协议需重新注册；可变业务状态可由CanExecute读取，不需每帧重注册。只有动作的owner也出现在MOD目录；已加载插件/显式RegisterConfig提供显示信息，未知owner回退显示GUID。附加动作只显示在其原配置项可见时，跟随原项的分类/高级项规则；搜索附加按钮名称或说明也能找到原配置行。
+ownerGuid/actionId须非空且不含换行。字典在注册时复制，更新文案/状态协议需重新注册；可变业务状态可由CanExecute读取，不需每帧重注册。只有动作的owner也出现在MOD目录；已加载插件/显式RegisterConfig提供显示信息，未知owner回退显示GUID。附加动作只显示在其原配置项可见时，跟随原项的分类/高级项规则；搜索附加动作的 `DisplayName` 或说明也能找到原配置行。`ButtonLabel` 由服务端渲染；已发布的 1.2.1 服务端只使用 `DisplayName`，更换消费方 SDK 不会改变它。
 
 字符串/下拉等普通行的第一个附加按钮位于原编辑器后、恢复默认前，宽度同开关/默认按钮；更多按钮或复合编辑器的按钮在操作区续行，每行最多3个，间隔仍为操作区2%。自定义renderer的附加按钮在其容器下方，动态SetHeight保留动作空间。附加动作不会替换消费者原配置项或CustomDrawer元数据。
 

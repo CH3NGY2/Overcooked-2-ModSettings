@@ -58,6 +58,9 @@ namespace OC2ModSettings.SDK
         public bool SupportsModDisplayName { get { return Find("RegisterModDisplayNameV1") != null; } }
         public IDisposable RegisterModDisplayName(string ownerGuid, string displayName)
         { return (IDisposable)Call("RegisterModDisplayNameV1", ownerGuid, displayName); }
+        public bool SupportsTranslations { get { return Find("RegisterTranslationsV1") != null; } }
+        public IDisposable RegisterTranslations(string ownerGuid, IDictionary<string, IDictionary<string, string>> translations)
+        { return (IDisposable)Call("RegisterTranslationsV1", ownerGuid, translations); }
         public IDisposable Configure(ConfigEntryBase entry, IDictionary<string, object> metadata)
         { return (IDisposable)Call("ConfigureEntryV1", entry, metadata); }
         public IDisposable Renderer(ConfigEntryBase entry, IDictionary<string, object> protocol)

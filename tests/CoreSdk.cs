@@ -87,7 +87,7 @@ internal static partial class CoreTests
             using (catalog.Registrations.Set(owner, registration))
             {
                 catalog.ConsumeDirty();
-                int revision = catalog.Revision, names = catalog.ModDisplayNameRevision;
+                int revision = catalog.Revision, names = catalog.TextRevision;
                 string[] blanks = { null, "", " \t\r\n" };
                 foreach (string blank in blanks)
                 {
@@ -96,21 +96,21 @@ internal static partial class CoreTests
                     try { catalog.RegisterModDisplayName(owner, blank); } catch (ArgumentException error) { nameRejected = error.ParamName == "displayName"; }
                     Check(guidRejected && nameRejected, "missing, empty and blank names or GUIDs are rejected");
                 }
-                Check(catalog.ModDisplayNameRevision == names && catalog.GetDisplayName(mod) == mod.Name,
+                Check(catalog.TextRevision == names && catalog.GetDisplayName(mod) == mod.Name,
                     "invalid registrations do not change the visible name or flag a refresh");
                 using (IDisposable first = catalog.RegisterModDisplayName(owner, "  First name\t"))
                 {
                     Check(catalog.GetDisplayName(mod) == "First name" && catalog.GetDisplayName(differentCase) == differentCase.Name,
                         "the name is trimmed and the override applies to exactly the named GUID");
-                    Check(catalog.ModDisplayNameRevision == names + 1 && catalog.Revision == revision && !catalog.ConsumeDirty(),
+                    Check(catalog.TextRevision == names + 1 && catalog.Revision == revision && !catalog.ConsumeDirty(),
                         "name registration only marks the separate presentation revision");
                     using (catalog.RegisterModDisplayName(owner, "Second name"))
                     {
                         first.Dispose();
-                        Check(catalog.GetDisplayName(mod) == "Second name" && catalog.ModDisplayNameRevision == names + 2,
+                        Check(catalog.GetDisplayName(mod) == "Second name" && catalog.TextRevision == names + 2,
                             "disposing the replaced lease leaves the new name and notification untouched");
                     }
-                    Check(catalog.GetDisplayName(mod) == mod.Name && catalog.ModDisplayNameRevision == names + 3,
+                    Check(catalog.GetDisplayName(mod) == mod.Name && catalog.TextRevision == names + 3,
                         "disposing the current lease restores the source name, not an earlier override");
                 }
                 ConfigCatalog.Registration actual;

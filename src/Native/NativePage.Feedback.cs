@@ -90,7 +90,12 @@ namespace OC2ModSettings
             {
                 SettingRow shortcut = hoveredWarning != null ? hoveredWarning.Row : byKeyboard && control != null ? control.ShortcutRow : null;
                 string detail = ShortcutDetail(shortcut);
-                string description = row == null ? null : row.Row.Metadata.Description;
+                string description = null;
+                if (row != null)
+                {
+                    if (control != null && control.Action != null) description = row.Row.GetActionDescription(control.Action);
+                    if (description == null) description = row.Row.DisplayDescription;
+                }
                 int count = detail == null && string.IsNullOrEmpty(description) && shortcutConflicts != null ? shortcutConflicts.Count(active) : 0;
                 if (detail != null) SetHelp(detail, WarningColor);
                 else if (count > 0) SetHelp(Texts.ShortcutDuplicateCount(count), WarningColor);

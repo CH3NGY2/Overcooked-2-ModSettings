@@ -15,7 +15,7 @@ namespace OC2ModSettings
         internal readonly List<Selectable> Controls = new List<Selectable>();
         internal Selectable First { get { return Controls.Count == 0 ? null : Controls[0]; } }
         private NativePage page;
-        private T17Text valueLabel;
+        private T17Text nameLabel, valueLabel;
         private Image toggleIcon;
         private NativeTextInput text;
         private PreviewSlider slider;
@@ -31,8 +31,8 @@ namespace OC2ModSettings
             editor.Root = NativeUi.Rect(page.Right.Content, "Setting_" + row.Identity.Replace('\n', '_'), Vector2.zero, Vector2.one);
             NativeUi.Backer(editor.Root, new Color(1, 1, 1, .08f)).raycastTarget = false;
             RectTransform name = NativeUi.Rect(editor.Root, "Name", new Vector2(.01f, .08f), new Vector2(.32f, .92f));
-            T17Text label = NativeUi.Text(page.TextTemplate, name, "Text", row.Metadata.Name, 22);
-            label.color = Color.white; label.resizeTextForBestFit = false;
+            editor.nameLabel = NativeUi.Text(page.TextTemplate, name, "Text", row.DisplayName, 22);
+            editor.nameLabel.color = Color.white;
             editor.Root.gameObject.AddComponent<SettingsRowFeedback>().Initialize(page, row);
             if (row.Entry != null)
             {
@@ -42,7 +42,7 @@ namespace OC2ModSettings
             }
             if (editor.shortcutWarning == null && ShortcutConflicts.Tracks(row.Entry))
             {
-                T17Text keyLabel = editor.valueLabel ?? label;
+                T17Text keyLabel = editor.valueLabel ?? editor.nameLabel;
                 editor.shortcutWarning = ShortcutWarning.Create(page, row, keyLabel.transform.parent, keyLabel, editor.Controls.ToArray());
             }
             editor.BuildActions();
@@ -107,9 +107,10 @@ namespace OC2ModSettings
         {
             CommitResult result = page.CommitSetting(Row, value);
             preview = null; Refresh();
-            if (!result.Success) page.ShowCommitError(Row, Row.Metadata.Name + ": " + result.Error);
+            string error = result.Success ? null : Row.DisplayName + ": " + result.Error;
+            if (!result.Success) page.ShowCommitError(Row, error);
             else page.ClearError();
-            return result.Success ? null : Row.Metadata.Name + ": " + result.Error;
+            return error;
         }
         internal void Refresh()
         {
@@ -133,8 +134,18 @@ namespace OC2ModSettings
                 RefreshComponents(value);
                 Delegate action; if (customCallbacks.TryGetValue("Refresh", out action)) ((Action)action)();
             }
-            catch (Exception e) { page.ShowError(Row.Metadata.Name + ": " + e.Message); }
+            catch (Exception e) { page.ShowError(Row.DisplayName + ": " + e.Message); }
             finally { refreshing = false; }
+        }
+        internal bool RefreshLocalizedText()
+        {
+            for (int index = 0; index < actionButtons.Count; index++)
+                NativeUi.Label(actionButtons[index].transform, Row.GetActionCaption(Row.Action ?? Row.Actions[index]));
+            string displayName = Row.DisplayName;
+            if (nameLabel.text == displayName) return false;
+            NativeUi.Label(nameLabel.transform, displayName);
+            Rearrange();
+            return true;
         }
         internal void RefreshLanguage()
         {

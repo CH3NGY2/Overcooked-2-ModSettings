@@ -60,11 +60,12 @@ internal static partial class CoreTests
             RegisteredAction action = RegisteredAction.Read("owner", "action", actionSpec);
             actionSpec["DisplayName"] = "mutated";
             Check(action.Name == "Business" && action.Entry == null && action.Metadata().HideDefault, "actions copy descriptors and require no config entry");
-            Check(action.ButtonLabel == "Business", "an action without a custom caption uses its title");
+            Check(new SettingRow().GetActionCaption(action) == "Business", "an action without a custom caption uses its title");
             foreach (string absent in new string[] { null, "" })
             {
                 actionSpec["ButtonLabel"] = absent;
-                Check(RegisteredAction.Read("owner", "action", actionSpec).ButtonLabel == "mutated", "null or empty action caption uses its title");
+                Check(new SettingRow().GetActionCaption(RegisteredAction.Read("owner", "action", actionSpec)) == "mutated",
+                    "null or empty action caption uses its title");
             }
             actionSpec["ButtonLabel"] = "First\nSecond";
             RegisteredAction captioned = RegisteredAction.Read("owner", "action", actionSpec);
@@ -100,6 +101,8 @@ internal static partial class CoreTests
             VerifyCategoryOrder(root);
             VerifySdk(root);
             VerifyLocalization(root);
+            VerifyTranslationFiles(root);
+            VerifyTranslations(root);
             VerifyShortcutConflicts(root);
             Console.WriteLine("PASS: " + assertions + " core assertions"); return 0;
         }

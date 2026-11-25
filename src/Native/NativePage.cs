@@ -191,8 +191,7 @@ namespace OC2ModSettings
             nextRefresh = Time.realtimeSinceStartup + .2f;
             RefreshShortcutKey();
             foreach (EditorRow editor in editors) editor.RefreshActions();
-            if (language != Localization.GetLanguage())
-                RefreshLanguage();
+            bool languageChanged = RefreshLanguage();
             if (pinRevision != pinned.Revision) ReorderPinnedTabs();
             bool shortcutsChanged = false;
             if (Catalog.ConsumeDirty())
@@ -208,12 +207,16 @@ namespace OC2ModSettings
                     foreach (EditorRow editor in editors) editor.Refresh();
                 }
             }
-            if (!rebuilding && (RefreshModDisplayNames() || shortcutsChanged) && feedbackError == null) RefreshFeedback();
+            if (!rebuilding && (RefreshDisplayText() || shortcutsChanged || languageChanged) && feedbackError == null) RefreshFeedback();
             Overlay.RefreshChoices();
         }
-        private void RefreshLanguage()
+        private bool RefreshLanguage()
         {
-            language = Localization.GetLanguage(); MenuName = Texts.Title;
+            SupportedLanguages current = Localization.GetLanguage();
+            Catalog.Translations.SetLanguage(current);
+            if (language == current) return false;
+            language = current;
+            MenuName = Texts.Title;
             NativeUi.Label(bannerTitle.transform, Texts.PanelTitle);
             search.SetPlaceholder(Texts.Search); NativeUi.Label(close.transform, Texts.Close);
             RefreshShortcutKey();
@@ -224,7 +227,8 @@ namespace OC2ModSettings
             foreach (EditorRow editor in editors) editor.RefreshLanguage();
             foreach (NativeTextInput input in GetComponentsInChildren<NativeTextInput>(true))
                 if (input.Invalid) InputValidationChanged(input);
-            Overlay.RefreshLanguage(); RefreshFeedback();
+            Overlay.RefreshLanguage();
+            return true;
         }
         private void MarkInputDirty() { inputDirty = true; }
         private void RefreshInputBindings()

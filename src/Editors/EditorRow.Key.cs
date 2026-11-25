@@ -17,7 +17,7 @@ namespace OC2ModSettings
         private void BuildKeyboardShortcut()
         {
             T17Button capture = Button("Capture", Texts.Rebind, 0, .80f,
-                delegate { page.Overlay.Capture(Row.Metadata.Name, true, delegate(object value) { Commit(value); }); });
+                delegate { page.Overlay.Capture(delegate { return Row.DisplayName; }, true, delegate(object value) { Commit(value); }); });
             RectTransform holder = NativeUi.Rect(Root, "ShortcutValue", Vector2.zero, Vector2.one);
             valueLabel = NativeUi.Text(page.TextTemplate, holder, "Text", "", 22);
             valueLabel.color = Color.white;

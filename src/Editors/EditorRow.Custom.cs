@@ -27,9 +27,8 @@ namespace OC2ModSettings
             });
             host["SetHeight"] = new Action<float>(delegate(float height)
             {
-                float before = Height; customHeight = Mathf.Clamp(height, 80, 600); Height = customHeight;
-                if (custom != null) Arrange();
-                float next = Height; Height = before; page.ResizeRow(this, next);
+                customHeight = Mathf.Clamp(height, 80, 600);
+                if (custom != null) Rearrange();
             });
             host["SetCallbacks"] = new Action<IDictionary<string, object>>(delegate(IDictionary<string, object> callbacks)
             {

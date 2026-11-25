@@ -9,6 +9,7 @@ namespace OC2ModSettings
     {
         internal NativePage Page;
         internal SettingRow ShortcutRow;
+        internal RegisteredAction Action;
         private Selectable control;
         private Graphic backer, indicator;
         private bool lit;

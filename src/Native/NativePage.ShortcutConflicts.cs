@@ -36,7 +36,7 @@ namespace OC2ModSettings
             {
                 if (ReferenceEquals(binding.Row.Entry, row.Entry)) continue;
                 others.Add(binding.Mod == null ? Texts.Title + " · " + Texts.TogglePanel
-                    : CompactShortcutName(Catalog.GetDisplayName(binding.Mod)) + " · " + CompactShortcutName(binding.Row.Metadata.Name));
+                    : CompactShortcutName(Catalog.GetDisplayName(binding.Mod)) + " · " + CompactShortcutName(binding.Row.DisplayName));
                 if (others.Count == 2) break;
             }
             int remaining = group.Count - 1 - others.Count;

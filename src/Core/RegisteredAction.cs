@@ -24,10 +24,9 @@ namespace OC2ModSettings
                 || !descriptor.TryGetValue("Execute", out execute) || !(execute is Action)
                 || !descriptor.TryGetValue("DisplayName", out name) || !(name is string) || string.IsNullOrEmpty((string)name))
                 throw new ArgumentException("Action v1 requires Version=1, DisplayName and Action Execute.");
-            string buttonLabel = Optional<string>(descriptor, "ButtonLabel", null);
             return new RegisteredAction { Owner = owner, Id = id, Name = (string)name, Execute = (Action)execute,
-                ButtonLabel = string.IsNullOrEmpty(buttonLabel) ? (string)name : buttonLabel,
-                Description = Optional(descriptor, "Description", ""), Category = Optional(descriptor, "Category", "General"),
+                ButtonLabel = Optional<string>(descriptor, "ButtonLabel", null),
+                Description = Optional<string>(descriptor, "Description", null), Category = Optional(descriptor, "Category", "General"),
                 Order = Optional(descriptor, "Order", 0), ClosePage = Optional(descriptor, "ClosePage", false),
                 CategoryOrder = Optional<int?>(descriptor, "CategoryOrder", null),
                 Entry = Optional<ConfigEntryBase>(descriptor, "Entry", null), CanExecute = Optional<Func<bool>>(descriptor, "CanExecute", null) };

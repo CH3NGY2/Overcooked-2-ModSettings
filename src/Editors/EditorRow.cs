@@ -40,13 +40,18 @@ namespace OC2ModSettings
                 else if (!ValueCodec.Editable(row)) editor.ReadOnly();
                 else editor.BuildBuiltin(width);
             }
+            if (editor.shortcutWarning == null && ShortcutConflicts.Tracks(row.Entry))
+            {
+                T17Text keyLabel = editor.valueLabel ?? label;
+                editor.shortcutWarning = ShortcutWarning.Create(page, row, keyLabel.transform.parent, keyLabel, editor.Controls.ToArray());
+            }
             editor.BuildActions();
             editor.Arrange();
             foreach (Selectable control in editor.Controls)
             {
                 RowFocus focus = control.gameObject.AddComponent<RowFocus>(); focus.Row = editor.Root; focus.Column = page.Right;
             }
-            editor.Refresh(); return editor;
+            editor.RefreshShortcutWarning(); editor.Refresh(); return editor;
         }
         private T17Button Button(string name, string label, float min, float max, Action click)
         {
@@ -76,12 +81,7 @@ namespace OC2ModSettings
                 toggleIcon = icon.gameObject.AddComponent<Image>(); toggleIcon.preserveAspect = true; toggleIcon.raycastTarget = false;
             }
             else if (type == typeof(KeyCode)) BuildKeyCode();
-            else if (type == typeof(KeyboardShortcut))
-            {
-                Button("Capture", Texts.Rebind, 0, .80f, delegate { page.Overlay.Capture(Row.Metadata.Name, true, delegate(object value) { Commit(value); }); });
-                valueLabel = NativeUi.Text(page.TextTemplate, NativeUi.Rect(Root, "ShortcutValue", Vector2.zero, Vector2.one), "Text", "", 22);
-                valueLabel.color = Color.white;
-            }
+            else if (type == typeof(KeyboardShortcut)) BuildKeyboardShortcut();
             else if (type.IsEnum || Choices() != null)
             {
                 T17Button choice = Button("Dropdown", "", 0, .80f, OpenChoices); valueLabel = choice.GetComponentInChildren<T17Text>(true);
@@ -105,9 +105,9 @@ namespace OC2ModSettings
         }
         private string Commit(object value)
         {
-            CommitResult result = ConfigCommit.Apply(Row, value);
+            CommitResult result = page.CommitSetting(Row, value);
             preview = null; Refresh();
-            if (!result.Success) page.ShowError(Row.Metadata.Name + ": " + result.Error);
+            if (!result.Success) page.ShowCommitError(Row, Row.Metadata.Name + ": " + result.Error);
             else page.ClearError();
             return result.Success ? null : Row.Metadata.Name + ": " + result.Error;
         }

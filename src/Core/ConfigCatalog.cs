@@ -16,8 +16,9 @@ namespace OC2ModSettings
         internal readonly LeaseTable<string, RegisteredAction> Actions;
         private readonly HashSet<ConfigFile> observed = new HashSet<ConfigFile>();
         private int dirty = 1;
-        private int revision;
+        private int revision, shortcutRevision;
         internal int Revision { get { return Interlocked.CompareExchange(ref revision, 0, 0); } }
+        internal int ShortcutRevision { get { return Interlocked.CompareExchange(ref shortcutRevision, 0, 0); } }
         internal ConfigCatalog()
         {
             Registrations = new LeaseTable<string, Registration>(Invalidate);
@@ -28,8 +29,13 @@ namespace OC2ModSettings
         internal void Invalidate() { Interlocked.Increment(ref revision); MarkDirty(); }
         internal void MarkDirty() { Interlocked.Exchange(ref dirty, 1); }
         internal bool ConsumeDirty() { return Interlocked.Exchange(ref dirty, 0) != 0; }
-        private void Changed(object sender, SettingChangedEventArgs args) { MarkDirty(); }
-        private void Reloaded(object sender, EventArgs args) { MarkDirty(); }
+        private void Changed(object sender, SettingChangedEventArgs args)
+        {
+            if (ShortcutConflicts.Tracks(args.ChangedSetting)) Interlocked.Increment(ref shortcutRevision);
+            MarkDirty();
+        }
+        private void Reloaded(object sender, EventArgs args)
+        { Interlocked.Increment(ref shortcutRevision); MarkDirty(); }
 
         internal List<ModConfig> Snapshot()
         {

@@ -172,7 +172,8 @@ namespace OC2ModSettings
             if (!ownedState) return; ownedState = false;
             StopContentBuild();
             hoveredPin = null;
-            hoveredRow = null; hoveredControl = null;
+            hoveredRow = null; hoveredControl = null; hoveredWarning = null;
+            ClearFeedbackError();
             if (litRow != null) litRow.Paint(false);
             if (litControl != null) litControl.Paint(false);
             litRow = null; litControl = null;
@@ -199,7 +200,13 @@ namespace OC2ModSettings
                 List<ModConfig> snapshot = Catalog.Snapshot();
                 snapshot.Sort(CompareMods);
                 if (revision != Catalog.Revision || !SameShape(mods, snapshot)) Reload(snapshot);
-                else foreach (EditorRow editor in editors) editor.Refresh();
+                else
+                {
+                    bool shortcutsChanged = shortcutRevision != Catalog.ShortcutRevision;
+                    if (shortcutsChanged) RefreshShortcutConflicts(snapshot);
+                    foreach (EditorRow editor in editors) editor.Refresh();
+                    if (shortcutsChanged && feedbackError == null) RefreshFeedback();
+                }
             }
             Overlay.RefreshChoices();
         }

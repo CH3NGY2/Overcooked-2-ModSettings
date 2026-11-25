@@ -24,6 +24,7 @@ namespace OC2ModSettings
                 || !SameShape(mods, snapshot)) { Reload(snapshot); return; }
             // Values can change while hidden without a structural API refresh. Keep the existing
             // controls and callbacks, but always read the current ConfigEntry values on reopening.
+            RefreshShortcutConflicts(snapshot);
             foreach (EditorRow editor in editors) editor.Refresh();
             WireNavigation(); RefreshFeedback(); RefreshPins();
             StopAllCoroutines(); StartCoroutine(RestoreLayout(false, false, false));
@@ -41,6 +42,7 @@ namespace OC2ModSettings
             Remember(); CancelEdits(false);
             mods = snapshot;
             mods.Sort(CompareMods); pinRevision = pinned.Revision; hoveredPin = null;
+            RefreshShortcutConflicts(mods);
             revision = Catalog.Revision;
             if (language != Localization.GetLanguage()) RefreshLanguage();
             contentDomain = Domain;
@@ -50,7 +52,7 @@ namespace OC2ModSettings
             PageMemory.Selected = active == null ? null : active.Guid;
             if (firstBuild)
             {
-                rebuilding = true; search.interactable = clearSearch.interactable = false; ShowHelp(Texts.Loading);
+                rebuilding = true; search.interactable = clearSearch.interactable = false; SetHelp(Texts.Loading, Color.white);
                 initialBuild = StartCoroutine(LoadSettings());
             }
             else
@@ -183,7 +185,7 @@ namespace OC2ModSettings
         {
             System.Diagnostics.Stopwatch budget = System.Diagnostics.Stopwatch.StartNew();
             NativeUi.ClearChildren(Right.Content);
-            ShowHelp(null);
+            ClearFeedbackError(); SetHelp(null, Color.white);
             float width = Mathf.Max(300, Right.Viewport.rect.width), y = 0;
             search.SetValue(query); rightControls.Add(search); rightControls.Add(clearSearch); rightControls.Add(close);
             T17Button advanced = ActionButton(Texts.Advanced + (PageMemory.Advanced ? " ✓" : ""), 0, y, width * .45f,
@@ -241,27 +243,22 @@ namespace OC2ModSettings
             if (active == null) return;
             Overlay.ChooseDefaults(delegate(int ignored)
             {
+                bool checkShortcuts = false;
+                SettingRow failed = null;
+                string error = null;
                 foreach (SettingRow row in active.Rows)
                 {
                     if (row.Entry == null || row.Metadata.ReadOnly || row.Metadata.Hidden || row.Metadata.HideDefault) continue;
+                    checkShortcuts |= ShortcutConflicts.Tracks(row.Entry);
                     CommitResult result = ConfigCommit.Apply(row, row.Entry.DefaultValue);
-                    if (!result.Success) { ShowError(row.Metadata.Name + ": " + result.Error); return; }
+                    if (!result.Success) { failed = row; error = row.Metadata.Name + ": " + result.Error; break; }
                 }
+                if (checkShortcuts) RefreshShortcutConflicts(mods);
                 foreach (EditorRow editor in editors) editor.Refresh();
-                ClearError();
+                if (failed == null) ClearError();
+                else ShowCommitError(failed, error);
             });
         }
-        private void ShowHelp(string description)
-        {
-            bool invalid = invalidInput != null && invalidInput.IsEditing && invalidInput.Invalid;
-            NativeUi.Label(help.transform, invalid ? invalidInput.ValidationMessage : description ?? "");
-            help.color = invalid ? new Color(.7f, .08f, .05f) : Color.white;
-        }
-        internal void ClearError()
-        {
-            RefreshFeedback();
-        }
-        internal void ShowError(string error) { NativeUi.Label(help.transform, error); help.color = new Color(.7f, .08f, .05f); }
         private void UpdateSelectionMarker()
         {
             for (int i = 0; i < tabs.Count; i++)

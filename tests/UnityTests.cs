@@ -237,6 +237,7 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         IEnumerator colors = VerifyColorPicker(page); while (colors.MoveNext()) yield return colors.Current;
         IEnumerator actions = VerifyActions(page); while (actions.MoveNext()) yield return actions.Current;
         IEnumerator keys = VerifyKeyEditors(page); while (keys.MoveNext()) yield return keys.Current;
+        IEnumerator conflicts = VerifyShortcutConflicts(page); while (conflicts.MoveNext()) yield return conflicts.Current;
         IEnumerator lifecycle = VerifyLifecycle(page, button, root); while (lifecycle.MoveNext()) yield return lifecycle.Current;
         for (int i = 0; i < 3; i++)
         {

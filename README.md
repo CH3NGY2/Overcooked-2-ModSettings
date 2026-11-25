@@ -1,4 +1,4 @@
-# 原生 MOD 设置 1.3.0（开发版）
+# 原生 MOD 设置 1.3.0
 
 《胡闹厨房 2》Windows Steam / Unity Mono 的公共设置页面。入口位于主菜单 **厨师 → MOD 设置**，在“选择厨师”下方。GUID 为 `com.ch3ngyz.plugin.overcooked2.modsettings`。
 
@@ -38,7 +38,7 @@ KeyCode 左侧按钮展开单键候选二级菜单，去除枚举别名重复项
 
 [源码 SDK](sdk/README.md) 随仓库提供，可直接复制、源码链接或导入 `sdk/ModSettings.SDK.projitems`，不依赖 Configuration Manager。`ModSettingsAttributes` 声明配置行名称、说明、分区及排序等元数据；`ModSettingsClient` 提供翻译、业务按钮和原生编辑器接入。已有 MOD 也可继续用 [`RegisterModDisplayName`](sdk/README.md#设置左栏-mod-名称) 单独更新左栏和快捷键重复提示中的 MOD 名称；不影响排序、置顶或编辑。新 tag 需要 1.1.0 或更新的实际当选服务。
 
-公共页面跟随游戏的 12 种官方语言。MOD 可通过 SDK 注册翻译，或把 UTF-8 文本放入 `BepInEx/translate/<语言>/<MOD GUID>.txt`，让 MOD 名称、分区、配置键的显示名和说明、独立或行旁动作的文案自动跟随游戏语言；无需自行选语或调用 `Refresh()`，改翻译文件后须重启。两种方式可混用，按字段回退到英文、最后使用原文。具体写法见 [MOD 文案翻译](docs/mod-translations.md)。配置当前值和下拉候选仍可由 `ObjToStr` 格式化，翻译不会变更保存值。
+公共页面跟随游戏的 12 种官方语言。新接入多语言的 MOD 通过 SDK 一次注册全部 12 语，由 ModSettings 为 MOD 名称、分区、配置显示名和说明、独立或行旁动作选语，无需自行选语或调用 `Refresh()`。`BepInEx/translate/<语言>/<MOD GUID>.txt` 还可补充缺词或翻译未接入 API 的 MOD；文件修改后须重启。具体优先级与写法见 [MOD 文案翻译](docs/mod-translations.md)。配置当前值和下拉候选仍可由 `ObjToStr` 格式化，翻译不会变更保存值。
 
 业务按钮通过可选`RegisterActionV1`注册：没有`Entry`为独立行，提供原配置项时追加行旁按钮，继续复用内置输入和保存。支持轻量`CanExecute`、替换/释放租约、异常隔离及`ClosePage`先关闭公共页再执行业务；动作不参与恢复默认和配置保存。配置行用`DispName`改显示名，动作按钮可用`ButtonLabel`另写文案（含换行），不改实际配置键；见[SDK 接入示例](sdk/README.md#业务按钮)。消费者需探测实际方法，旧版缺方法时跳过接入，不能只凭版本字符串判断。HostUtilities真实调用链见[按钮接入调查](docs/hostutilities-actions.md)，可将[双界面接入提示词](docs/hostutilities-integration-prompt.md)交给其Agent实施，同时保留Configuration Manager原有入口；本仓库未修改HostUtilities。
 

@@ -30,23 +30,16 @@ using OC2ModSettings.SDK;
 
 ## 让 MOD 文案跟随游戏语言
 
-在初始化时先 `Connect()`，再检查 `SupportsTranslations`，用 `RegisterTranslations` 一次提交所有语言。外层字典键为语言代码，内层用 `ModSettingsTranslations` 生成键。下面为已有的 `General/Enabled` 配置和 `check-status` 独立动作添加简中译文：
+**新接入或更新 ModSettings 多语言的 MOD，必须向 `RegisterTranslations` 一次传入游戏支持的全部 12 种语言。** 外层字典是语言代码，内层是该语言的字段键 → 译文；字段键由 `ModSettingsTranslations` 生成。代码为 `en`、`fr`、`it`、`de`、`es`、`ru`、`pt-BR`、`pl`、`zh-CN`、`ja`、`ko`、`zh-TW`。ModSettings 读取游戏语言并选择显示文本；消费 MOD 不先挑语言、不按语种分别注册，也不在换语后重新注册、重写元数据或调用 `Refresh()`。
+
+初始化时先 `Connect()`，再检查 `SupportsTranslations`。例如，[完整消费者](../examples/ConsumerPlugin.cs) 用 [`ExampleSettingsTranslations.Create`](../examples/ExampleSettingsTranslations.cs) 为 MOD 名、分区、配置和两种动作生成整张 12 语表：
 
 ```csharp
 if (client.Connect() && client.SupportsTranslations)
-    translationLease = client.RegisterTranslations(ownerGuid,
-        new Dictionary<string, IDictionary<string, string>> {
-            { "zh-CN", new Dictionary<string, string> {
-                { ModSettingsTranslations.ModName, "示例 MOD" },
-                { ModSettingsTranslations.Group("General"), "常用功能" },
-                { ModSettingsTranslations.ConfigName("General", "Enabled"), "开启功能" },
-                { ModSettingsTranslations.ActionTitle("check-status"), "检查服务状态" },
-                { ModSettingsTranslations.ActionLabel("check-status"), "立即\n检查" }
-            } }
-        });
+    translationLease = client.RegisterTranslations(ownerGuid, ExampleSettingsTranslations.Create());
 ```
 
-保留 `translationLease`，在卸载时释放。服务会在游戏语言变化时选择对应译文，不需订阅语言事件、重注册动作或 `Refresh()`。未提供翻译的字段仍使用原文，建议 `DispName`、`DisplayName`、`ButtonLabel` 等原文采用英文。只需随包提供翻译时，也可以用文件，不写注册代码；[翻译格式](../docs/mod-translations.md)列出了语言代码、字段键、逐字段回退规则和完整文件例子。旧版服务缺少翻译 API 时跳过注册，原配置和动作仍按各自的支持情况运行。
+保留 `translationLease`，卸载时释放。只有整份词表确实变化时才替换注册：先拿到新租约，再释放旧租约。服务仍允许缺项并[逐字段回退](../docs/mod-translations.md#回退顺序)，文件可补充缺词或翻译没有接入 API 的旧 MOD；这不是新接入省略语种的办法。建议原始 `DispName`、`DisplayName`、`ButtonLabel` 等采用英文。旧服务没有此能力时跳过注册，不影响原配置和业务。接入现有 MOD 时也可直接改用 `bepinex-mono-modding` 技能的 `assets/modsettings/` 模板。
 
 ## 设置左栏 MOD 名称
 
@@ -130,35 +123,34 @@ if (client.Connect() && client.SupportsActions)
 
 SDK 的 `RegisterAction` 仍调用 `RegisterActionV1`，原有 `client.Action(ownerGuid, actionId, descriptor)` 字典调用保持不变。已发布的 **1.2.1** 会忽略 `ButtonLabel`，用 `DisplayName` 显示按钮。独立按钮文案取决于实际当选的服务是否支持该字段；仅更新消费方 SDK 或 `SupportsActions` 返回 `true` 都不能保证这一点。
 
-## 接入 MOD 自己的语言
+## 已有单语配置元数据变化
 
-仅当 MOD 需要独立于游戏语言设置文案时，才自行选择译文并更新下面的单语元数据。在交由服务自动翻译的字段上，注册翻译和翻译文件会优先于这些原文。
+这条路径适用于已有 MOD 业务需要动态更改原始文案，不用于跟随游戏换语。注册翻译和翻译文件优先于这些原文。
 
 保留同一个 tag 实例，先更新所有显示文案，再统一通知：
 
 ```csharp
-featureDisplay.DispName = Translate("Enabled");
-featureDisplay.Description = Translate("EnabledDescription");
-featureDisplay.Category = Translate("General");
+featureDisplay.DispName = newDisplayName;
+featureDisplay.Description = newDescription;
 
 if (client.Connect()) client.Refresh();
 ```
 
-`Translate` 和 `client` 为消费方自身的翻译方法及客户端实例。集中在主线程完成本轮修改，调用方捕获可选接入错误；后台翻译完成后应先切回主线程。无需重新 Bind，不修改历史 section/key，也不调用磁盘 Reload；`CategoryOrder`、`Order` 使用稳定值，不随翻译重新计算。仅更新左栏名称不需要刷新；如果同时修改了配置行 tag，则仍按配置行刷新规则通知。
+集中在主线程完成本轮修改，调用方捕获可选接入错误。无需重新 Bind，不修改历史 section/key，也不调用磁盘 Reload；`CategoryOrder`、`Order` 使用稳定值，不随文案重新计算。仅更新左栏名称不需要刷新；如果同时修改了配置行 tag，则仍按配置行刷新规则通知。
 
 修改动作标题或按钮文字时，用同一 `ownerGuid` / `actionId` 重新注册；先取得新租约，再释放旧租约。动作参数在每次注册时取快照，仅修改原对象或字典再调用 `Refresh()` 不会更新动作。注册本身会触发刷新，因此先批量修改 tag，再注册有变化的动作；若只改了 tag，批量更新后调用一次 `Refresh()` 即可。
 
 刷新后打开中的页面最多约 0.2 秒检查一次，关闭中则下次打开生效。刷新会重建页面并取消未确认的编辑/拖动，已保存值不回滚，不应逐项或逐帧调用。`ConfigureEntryV1` 的字典也在注册时复制；显式覆盖优先于 tag，需重新注册或释放该租约。
 
-### 下拉选项也跟随 MOD 语言
+### 单独格式化下拉候选文字
 
-`ObjToStr` 同时负责当前值和所有下拉候选项的显示。推荐让枚举或稳定字符串 ID 做保存值，用同一个 formatter 按 MOD 自己的语言生成文案：
+`ObjToStr` 同时负责当前值和所有下拉候选项的显示。候选文字不在面板多语言 API 的字段表里；如需格式化，用枚举或稳定字符串 ID 作保存值：
 
 ```csharp
 var roleDisplay = new ModSettingsAttributes {
-    ObjToStr = delegate(object value) { return Translate((string)value); }
+    ObjToStr = delegate(object value) { return (string)value == "host" ? "Host only" : "Game default"; }
 };
-// default / host 是消费方定义的稳定业务 ID，Translate 返回当前 MOD 语言的文字。
+// default / host 是稳定的业务 ID，不把显示标签当成配置值。
 var role = Config.Bind("General", "Role", "default",
     new ConfigDescription("Role", new AcceptableValueList<string>("default", "host"), roleDisplay));
 ```

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Configuration;
 using OC2ModSettings.SDK;
@@ -11,7 +10,7 @@ namespace ModSettingsExample
     public sealed class ConsumerPlugin : BaseUnityPlugin
     {
         private readonly ModSettingsClient client = new ModSettingsClient();
-        private const string Section = "General", EnabledKey = "Enabled", CheckAction = "check", DetailsAction = "details";
+        internal const string Section = "General", EnabledKey = "Enabled", CheckAction = "check", DetailsAction = "details";
         private IDisposable translations, renderer, action, attached;
 
         private void Start()
@@ -24,26 +23,15 @@ namespace ModSettingsExample
                 if (!client.Connect()) return;
                 string owner = Info.Metadata.GUID;
                 if (client.SupportsTranslations)
-                    translations = client.RegisterTranslations(owner, new Dictionary<string, IDictionary<string, string>> {
-                        { "zh-CN", new Dictionary<string, string> {
-                            { ModSettingsTranslations.ModName, "示例 MOD" },
-                            { ModSettingsTranslations.Group(Section), "常用功能" },
-                            { ModSettingsTranslations.ConfigName(Section, EnabledKey), "开启功能" },
-                            { ModSettingsTranslations.ConfigDescription(Section, EnabledKey), "开启后启用示例功能。" },
-                            { ModSettingsTranslations.ActionTitle(CheckAction), "检查服务状态" },
-                            { ModSettingsTranslations.ActionLabel(CheckAction), "立即\n检查" },
-                            { ModSettingsTranslations.ActionTitle(DetailsAction), "功能详情" },
-                            { ModSettingsTranslations.ActionLabel(DetailsAction), "查看详情" }
-                        } }
-                    });
+                    translations = client.RegisterTranslations(owner, ExampleSettingsTranslations.Create());
                 if (client.SupportsActions)
                 {
                     action = client.RegisterAction(owner, CheckAction,
                         new ModSettingsAction("Check service status", delegate { Logger.LogInfo("Check status"); }) {
-                            ButtonLabel = "Check now", Category = Section, CategoryOrder = 100, Order = 19 });
+                            ButtonLabel = "Check now", Description = "Run a status check.", Category = Section, CategoryOrder = 100, Order = 19 });
                     attached = client.RegisterAction(owner, DetailsAction,
                         new ModSettingsAction("Feature details", delegate { Logger.LogInfo("Show feature details"); }) {
-                            Entry = enabled, ButtonLabel = "View details" });
+                            Entry = enabled, ButtonLabel = "View details", Description = "Show details for this feature." });
                 }
                 renderer = client.Renderer(enabled, NativeBooleanRenderer.Protocol());
             }

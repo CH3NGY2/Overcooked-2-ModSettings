@@ -44,7 +44,9 @@ BepInEx 选择最高公共版本，同版本候选必须拥有相同实现；升
 
 从实现版本1.1.0起，原生支持源码 SDK 的 `ModSettingsAttributes`，并继续识别跨程序集复制的旧 `ConfigurationManagerAttributes`。公共字段为 `DispName`、`Category`、`CategoryOrder`、`Description`、`Browsable`、`IsAdvanced`、`ReadOnly`、`ShowRangeAsPercent`、`HideDefaultButton`、`Order`、`ObjToStr`、`StrToObj`。按 ConfigEntry 原始信息 → 旧tag → 新tag → 显式覆盖字典的顺序应用，与新旧tag在数组中的位置无关；同类tag后者覆盖前者。覆盖字典使用同名键，布尔值用 `bool`、顺序用 `int`；tag可用 `bool?`、`int?`，null表示不覆盖，空字符串可清空说明。转换器分别为 `Func<object,string>`、`Func<string,object>`。读取以类型名和公共实例字段为准，不要求引用相同程序集；混淆时保留类型/字段名。
 
-MOD自行切换显示语言时，更新保留在 `ConfigDescription.Tags` 中的同一tag对象，所有文案更新后调用一次 `RefreshV1()` / SDK `Refresh()`；`ConfigureEntryV1` 字典和动作描述则需重新注册，因为注册时复制。该通知只标脏，由页面主线程读取并重建；当前未确认编辑会取消，已保存值不回滚。不要重新Bind、磁盘Reload、改cfg身份或每帧注册；排序值保持稳定。完整接入及源码导入方式见 [SDK说明](../sdk/README.md)。
+`DispName` 只控制配置行显示的键名，未覆盖时取 `ConfigDefinition.Key`；用于该行标题和搜索，不修改实际 `Section` / `Key` 或配置值。在绑定时把 `ModSettingsAttributes` 加到 tag 即可声明，也可用 `ConfigureEntryV1` 的同名键覆盖已有配置项。行旁按钮有独立的动作描述，不会代替该配置项的标题。
+
+MOD自行切换显示语言时，更新保留在 `ConfigDescription.Tags` 中的同一tag对象。`ConfigureEntryV1` 字典和动作描述在注册时取快照，更新时需重新注册；新注册本身会标记刷新。若只改了 tag，在批量更新后调用一次 `RefreshV1()` / SDK `Refresh()`。这些调用只标脏，由页面主线程读取并重建；当前未确认编辑会取消，已保存值不回滚。不要重新Bind、磁盘Reload、改cfg身份或每帧注册；排序值保持稳定。完整接入及源码导入方式见 [SDK说明](../sdk/README.md)。
 
 `ObjToStr`用于当前值及内置下拉的每个候选项，可按消费方自己的语言动态返回显示名；选择仍提交原始值，不把译文当保存值。显式刷新时，已打开内置下拉会在同一ConfigEntry仍有下拉编辑器时恢复，保留原始焦点值和滚动，按当前元数据和候选列表重建。列表打开时另按约0.2秒检查候选值/格式化文案变化，无变化不重建。业务语言、候选来源及历史值转换仍由消费方负责；只有旧翻译字符串的列表无法由公共服务自动翻译。见SDK下拉接入示例。
 
@@ -62,13 +64,13 @@ Color行保留Hex、棋盘颜色预览和“选色”按钮。弹层有二维饱
 
 ## 业务按钮
 
-`RegisterActionV1` 与配置、renderer使用相同目录及租约替换规则；不必创建假的bool配置或重写内置输入框。描述字段如下：
+`RegisterActionV1` 与配置、renderer使用相同目录及租约替换规则；不必创建假的bool配置或重写内置输入框。无 `Entry` 时标题是动作的 `DisplayName`，提供 `Entry` 时沿用配置项的 `DispName`；`ButtonLabel` 独立控制两种位置的按钮文字。SDK 的 `client.RegisterAction(ownerGuid, actionId, new ModSettingsAction(displayName, execute) { ... })` 将强类型描述转换成下面同一份 v1 字典，不要求服务识别 SDK 类型，原有 `client.Action(..., descriptor)` 仍可使用。独立及行旁按钮示例见 [SDK 说明](../sdk/README.md#业务按钮)。
 
 | 键 | 类型与含义 |
 |---|---|
 | `Version` | 必填 `int` 1 |
 | `DisplayName` | 必填非空 `string`，动作名称，用于独立行标题、搜索和错误提示 |
-| `ButtonLabel` | 可选 `string`，只用于按钮，可包含 `\n`；未提供或为空时取 `DisplayName` |
+| `ButtonLabel` | 可选 `string`，只用于按钮，可包含换行（C# 字符串中的 `\n`）；未提供、为 `null` 或为空字符串时取 `DisplayName` |
 | `Execute` | 必填 `Action`，Unity主线程业务回调 |
 | `Description` | 可选 `string`，说明/搜索 |
 | `Category` | 可选 `string`，独立行分类，默认 `General` |
@@ -78,17 +80,17 @@ Color行保留Hex、棋盘颜色预览和“选色”按钮。弹层有二维饱
 | `CanExecute` | 可选 `Func<bool>`，主线程约每0.2秒及点击前检查，返回false禁用；应轻量、无I/O |
 | `ClosePage` | 可选 `bool`，默认false；true时先经原生Hide释放公共页菜单、弹层、编辑和玩家输入，再同步执行回调 |
 
-ownerGuid/actionId须非空且不含换行。字典在注册时复制，更新文案/状态协议需重新注册；可变业务状态可由CanExecute读取，不需每帧重注册。只有动作的owner也出现在MOD目录；已加载插件/显式RegisterConfig提供显示信息，未知owner回退显示GUID。附加动作只显示在其原配置项可见时，跟随原项的分类/高级项规则；搜索附加动作的 `DisplayName` 或说明也能找到原配置行。`ButtonLabel` 由服务端渲染；已发布的 1.2.1 服务端只使用 `DisplayName`，更换消费方 SDK 不会改变它。
+ownerGuid/actionId须非空且不含换行。更新文案或其他描述字段时，用相同 ownerGuid/actionId 重新注册，先取得新租约，再释放旧租约；可变业务状态可由CanExecute读取，不需每帧重注册。只有动作的owner也出现在MOD目录；已加载插件/显式RegisterConfig提供显示信息，未知owner回退显示GUID。附加动作只显示在其原配置项可见时，跟随原项的分类/高级项规则；搜索附加动作的 `DisplayName` 或说明也能找到原配置行，`ButtonLabel` 不参与搜索。
 
 字符串/下拉等普通行的第一个附加按钮位于原编辑器后、恢复默认前，宽度同开关/默认按钮；更多按钮或复合编辑器的按钮在操作区续行，每行最多3个，间隔仍为操作区2%。自定义renderer的附加按钮在其容器下方，动态SetHeight保留动作空间。附加动作不会替换消费者原配置项或CustomDrawer元数据。
 
 动作不参加保存或恢复默认。点击前确认注册仍为当前版本，替换/释放后的旧按钮不能执行；Execute/CanExecute异常隔离并记录在公共服务日志，打开的页面显示错误。ClosePage回调异常记录日志，页已关闭时错误要在下次打开前查看日志；回调自身打开的业务弹窗由消费者负责释放。ClosePage是关闭当前公共页，不负责隐藏第三方IMGUI窗口。业务若已有重入保护，Execute继续调用原入口，不在UI复制一套判断。
 
-这是API v1的新增可选方法，不能仅凭 `GetApiVersionV1()==1` 或 `GetVersionV1()=="1.0.0"` 假定存在。通过 `GetMethod("RegisterActionV1", …)` 缓存能力探测，旧版缺方法时跳过动作注册，已有功能照常。完整反射示例见 [ModSettingsClient](../sdk/ModSettingsClient.cs)，双界面接入见 [HostUtilities提示词](hostutilities-integration-prompt.md)。
+这是API v1的可选方法。通过 SDK `SupportsActions` 或反射 `GetMethod("RegisterActionV1", …)` 探测，旧版缺方法时跳过动作注册，已有功能照常。方法存在不代表支持 `ButtonLabel`：已发布的 1.2.1 服务端忽略该字段，只使用 `DisplayName`，需实际当选的服务包含该功能，仅更新消费方 SDK 无效。完整反射示例见 [ModSettingsClient](../sdk/ModSettingsClient.cs)，双界面接入见 [HostUtilities提示词](hostutilities-integration-prompt.md)。
 
 ```csharp
 IDisposable lease = client.Action(ownerGuid, "open-website", new Dictionary<string, object> {
-    { "Version", 1 }, { "DisplayName", "改名网页" }, { "Entry", playerName },
+    { "Version", 1 }, { "DisplayName", "改名网页" }, { "ButtonLabel", "打开网页" }, { "Entry", playerName },
     { "ClosePage", true }, { "Execute", new Action(OpenPlayerNameWebsite) }
 });
 ```

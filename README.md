@@ -38,7 +38,7 @@ KeyCode 左侧按钮展开单键候选二级菜单，去除枚举别名重复项
 
 公共页面的按钮、提示、搜索、改键及色板跟随游戏的12种官方语言，开关使用游戏原生译文。消费方可以继续独立选择自己的语言，通过`ObjToStr`让当前值和下拉候选一起翻译；已打开的内置下拉也支持刷新，保存值保持原始身份。仅有启动时生成的翻译字符串时，需消费方提供对应formatter，接入与历史值兼容边界见SDK说明。
 
-业务按钮通过可选`RegisterActionV1`注册：没有`Entry`为独立行，提供原配置项时追加行旁按钮，继续复用内置输入和保存。支持轻量`CanExecute`、替换/释放租约、异常隔离及`ClosePage`先关闭公共页再执行业务；动作不参与恢复默认和配置保存。消费者需探测实际方法，旧版缺方法时跳过接入，不能只凭版本字符串判断。HostUtilities真实调用链见[按钮接入调查](docs/hostutilities-actions.md)，可将[双界面接入提示词](docs/hostutilities-integration-prompt.md)交给其Agent实施，同时保留Configuration Manager原有入口；本仓库未修改HostUtilities。
+业务按钮通过可选`RegisterActionV1`注册：没有`Entry`为独立行，提供原配置项时追加行旁按钮，继续复用内置输入和保存。支持轻量`CanExecute`、替换/释放租约、异常隔离及`ClosePage`先关闭公共页再执行业务；动作不参与恢复默认和配置保存。配置行用`DispName`改显示名，动作按钮可用`ButtonLabel`另写文案（含换行），不改实际配置键；见[SDK 接入示例](sdk/README.md#业务按钮)。消费者需探测实际方法，旧版缺方法时跳过接入，不能只凭版本字符串判断。HostUtilities真实调用链见[按钮接入调查](docs/hostutilities-actions.md)，可将[双界面接入提示词](docs/hostutilities-integration-prompt.md)交给其Agent实施，同时保留Configuration Manager原有入口；本仓库未修改HostUtilities。
 
 单 DLL 内置：将本项目 `src/**/*.cs` 及 `sdk/*.cs` 作为源码编译进宿主，并按 [内置清单](docs/api-v1.md#源码与资源内置) 嵌入四个 PNG（两种图钉、两种开关）。保持全部公共源码、资源、命名空间、GUID 和版本不变，使用相同游戏引用，不复制本项目 `Properties/AssemblyInfo.cs`。BepInEx 选出最高版本的公共插件；宿主自身继续使用自己的 GUID。不要使用 `PatchAll(宿主程序集)` 安装公共服务补丁。公共服务只安装自己的明确补丁。
 

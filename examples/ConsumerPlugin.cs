@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Configuration;
 using OC2ModSettings.SDK;
@@ -51,15 +50,18 @@ namespace ModSettingsExample
                     chinese ? "SDK 接入示例" : "SDK consumer example", Config));
                 if (client.SupportsActions)
                 {
-                    Replace(ref action, client.Action(Info.Metadata.GUID, "check", new Dictionary<string, object> {
-                        { "Version", 1 }, { "DisplayName", chinese ? "检查状态" : "Check status" },
-                        { "Category", enabledDisplay.Category }, { "CategoryOrder", 100 }, { "Order", 19 },
-                        { "Execute", new Action(delegate { Logger.LogInfo("Existing business action invoked"); }) } }));
-                    Replace(ref attached, client.Action(Info.Metadata.GUID, "details", new Dictionary<string, object> {
-                        { "Version", 1 }, { "DisplayName", chinese ? "详情" : "Details" }, { "Entry", featureEnabled },
-                        { "Execute", new Action(delegate { Logger.LogInfo("Existing detail action invoked"); }) } }));
+                    Replace(ref action, client.RegisterAction(Info.Metadata.GUID, "check",
+                        new ModSettingsAction(chinese ? "检查服务状态" : "Check service status",
+                            delegate { Logger.LogInfo("Existing business action invoked"); }) {
+                            ButtonLabel = chinese ? "立即\n检查" : "Check now", Category = enabledDisplay.Category,
+                            CategoryOrder = 100, Order = 19
+                        }));
+                    Replace(ref attached, client.RegisterAction(Info.Metadata.GUID, "details",
+                        new ModSettingsAction(chinese ? "功能详情" : "Feature details",
+                            delegate { Logger.LogInfo("Existing detail action invoked"); }) {
+                            Entry = featureEnabled, ButtonLabel = chinese ? "查看详情" : "View details"
+                        }));
                 }
-                client.Refresh(); // All translated tags/actions are ready; do not Reload or re-Bind ConfigFile.
             }
             catch (Exception error) { Logger.LogWarning("Optional MOD Settings integration: " + error.Message); }
         }

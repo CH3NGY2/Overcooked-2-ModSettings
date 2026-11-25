@@ -61,11 +61,18 @@ internal static partial class CoreTests
             actionSpec["DisplayName"] = "mutated";
             Check(action.Name == "Business" && action.Entry == null && action.Metadata().HideDefault, "actions copy descriptors and require no config entry");
             Check(action.ButtonLabel == "Business", "an action without a custom caption uses its title");
+            foreach (string absent in new string[] { null, "" })
+            {
+                actionSpec["ButtonLabel"] = absent;
+                Check(RegisteredAction.Read("owner", "action", actionSpec).ButtonLabel == "mutated", "null or empty action caption uses its title");
+            }
             actionSpec["ButtonLabel"] = "First\nSecond";
             RegisteredAction captioned = RegisteredAction.Read("owner", "action", actionSpec);
             actionSpec["ButtonLabel"] = "mutated again";
             Check(captioned.Metadata().Name == "mutated" && captioned.ButtonLabel == "First\nSecond",
-                "custom caption is copied and does not change the row title or searchable name");
+                "custom caption is copied and does not change the row title");
+            SettingRow captionedRow = new SettingRow { Action = captioned, Metadata = captioned.Metadata() };
+            Check(captionedRow.Matches("mutated", false) && !captionedRow.Matches("First", false), "only the action title, not its button caption, is searchable");
             SettingRow actionRow = new SettingRow { Action = action, Metadata = action.Metadata() };
             Check(!ValueCodec.Editable(actionRow) && !ConfigCommit.Apply(actionRow, true).Success, "business rows cannot be parsed or committed as configuration");
             rejected = false; try { RegisteredAction.Read("owner", "bad\nid", actionSpec); } catch (ArgumentException) { rejected = true; }

@@ -7,7 +7,8 @@ SDK 随本仓库源码提供，命名空间为 `OC2ModSettings.SDK`，适用 Bep
 推荐将本目录作为源码复制或链接进自己的 MOD：
 
 - [ModSettingsAttributes.cs](ModSettingsAttributes.cs)：配置项的显示声明；仅使用 BCL 类型，可以单独复制。
-- [ModSettingsClient.cs](ModSettingsClient.cs)：连接实际当选服务、更新 MOD 名称、刷新配置文案、注册业务按钮和原生编辑器；内含强类型动作描述 `ModSettingsAction`。只依赖 BepInEx 及其 Unity 运行时，不引用服务 DLL。
+- [ModSettingsClient.cs](ModSettingsClient.cs)：连接实际当选服务、注册翻译、更新 MOD 名称、刷新配置文案、注册业务按钮和原生编辑器；内含强类型动作描述 `ModSettingsAction`。只依赖 BepInEx 及其 Unity 运行时，不引用服务 DLL。
+- [ModSettingsTranslations.cs](ModSettingsTranslations.cs)：生成翻译条目键；同一标识可用于 API 和翻译文件。
 - [ModSettings.SDK.projitems](ModSettings.SDK.projitems)：传统 MSBuild 项目可导入的源码清单，不是额外的运行时 DLL。
 
 传统 `.csproj` 可以导入：
@@ -16,7 +17,7 @@ SDK 随本仓库源码提供，命名空间为 `OC2ModSettings.SDK`，适用 Bep
 <Import Project="path\to\sdk\ModSettings.SDK.projitems" />
 ```
 
-或者直接将两个 `.cs` 文件加入 Compile。使用默认递归 Compile 的项目将文件放进源码目录即可，不要再重复导入清单。SDK 同时编入本项目的生产 DLL；若选择直接引用生产 DLL，就不要再复制同名 SDK 源码，避免重复类型。源码接入推荐配合软依赖，插件缺失时仅跳过设置界面扩展，配置和业务继续运行：
+或者直接将本目录的 `.cs` 文件加入 Compile。使用默认递归 Compile 的项目将文件放进源码目录即可，不要再重复导入清单。SDK 同时编入本项目的生产 DLL；若选择直接引用生产 DLL，就不要再复制同名 SDK 源码，避免重复类型。源码接入推荐配合软依赖，插件缺失时仅跳过设置界面扩展，配置和业务继续运行：
 
 ```csharp
 using OC2ModSettings.SDK;
@@ -25,23 +26,42 @@ using OC2ModSettings.SDK;
     BepInDependency.DependencyFlags.SoftDependency)]
 ```
 
-`BepInDependency` 放在自己的 `BaseUnityPlugin` 类上。现成的[完整消费者](../examples/ConsumerPlugin.cs)包含语言切换、独立动作、行旁按钮、原生 Renderer 和退出释放；其代码无需服务 DLL 引用即可编译。改命名空间不会影响 Attributes 识别，但必须保留类型名 `ModSettingsAttributes`、公共实例字段名称及类型；使用混淆器时应保留这些成员。
+`BepInDependency` 放在自己的 `BaseUnityPlugin` 类上。[完整消费者](../examples/ConsumerPlugin.cs)演示一次注册翻译、独立动作、行旁按钮、原生 Renderer 和退出释放；其代码无需服务 DLL 引用即可编译。改命名空间不会影响 Attributes 识别，但必须保留类型名 `ModSettingsAttributes`、公共实例字段名称及类型；使用混淆器时应保留这些成员。
+
+## 让 MOD 文案跟随游戏语言
+
+在初始化时先 `Connect()`，再检查 `SupportsTranslations`，用 `RegisterTranslations` 一次提交所有语言。外层字典键为语言代码，内层用 `ModSettingsTranslations` 生成键。下面为已有的 `General/Enabled` 配置和 `check-status` 独立动作添加简中译文：
+
+```csharp
+if (client.Connect() && client.SupportsTranslations)
+    translationLease = client.RegisterTranslations(ownerGuid,
+        new Dictionary<string, IDictionary<string, string>> {
+            { "zh-CN", new Dictionary<string, string> {
+                { ModSettingsTranslations.ModName, "示例 MOD" },
+                { ModSettingsTranslations.Group("General"), "常用功能" },
+                { ModSettingsTranslations.ConfigName("General", "Enabled"), "开启功能" },
+                { ModSettingsTranslations.ActionTitle("check-status"), "检查服务状态" },
+                { ModSettingsTranslations.ActionLabel("check-status"), "立即\n检查" }
+            } }
+        });
+```
+
+保留 `translationLease`，在卸载时释放。服务会在游戏语言变化时选择对应译文，不需订阅语言事件、重注册动作或 `Refresh()`。未提供翻译的字段仍使用原文，建议 `DispName`、`DisplayName`、`ButtonLabel` 等原文采用英文。只需随包提供翻译时，也可以用文件，不写注册代码；[翻译格式](../docs/mod-translations.md)列出了语言代码、字段键、逐字段回退规则和完整文件例子。旧版服务缺少翻译 API 时跳过注册，原配置和动作仍按各自的支持情况运行。
 
 ## 设置左栏 MOD 名称
 
-用 `RegisterModDisplayName` 单独设置 MOD 在左栏和快捷键重复提示中的名称，不需要为此调用 `Register`、重新绑定配置或改变插件 GUID。在初始化或 MOD 自己的语言改变时调用，例如在 `BaseUnityPlugin` 子类中：
+用 `RegisterModDisplayName` 单独设置 MOD 在左栏和快捷键重复提示中的名称，不需要为此调用 `Register`、重新绑定配置或改变插件 GUID。它只接受单语文本；要跟随游戏语言，优先用 `ModSettingsTranslations.ModName`。例如在 `BaseUnityPlugin` 子类中实现一次单语改名：
 
 ```csharp
 private readonly ModSettingsClient client = new ModSettingsClient();
 private IDisposable modNameLease;
 
-private void UpdateModName(bool chinese)
+private void UpdateModName(string displayName)
 {
     try
     {
         if (!client.Connect() || !client.SupportsModDisplayName) return;
-        IDisposable next = client.RegisterModDisplayName(Info.Metadata.GUID,
-            chinese ? "示例 MOD" : "Example MOD");
+        IDisposable next = client.RegisterModDisplayName(Info.Metadata.GUID, displayName);
         IDisposable previous = modNameLease;
         modNameLease = next;
         if (previous != null) previous.Dispose();
@@ -53,7 +73,7 @@ private void UpdateModName(bool chinese)
 }
 ```
 
-服务不存在或不支持此方法时直接跳过；卸载 MOD 时释放 `modNameLease` 并取消订阅语言事件。无需调用 `Refresh()`，已打开的面板会原位更新名称，不打断编辑；未打开则下次打开生效。更换名称不会新增目录项；名称优先级、输入限制与租约规则见 [API](../docs/api-v1.md#mod-名称)。
+服务不存在或不支持此方法时直接跳过；卸载 MOD 时释放 `modNameLease`。无需调用 `Refresh()`，已打开的面板会原位更新名称，不打断编辑；未打开则下次打开生效。更换名称不会新增目录项；名称优先级、输入限制与租约规则见 [API](../docs/api-v1.md#mod-名称)。
 
 ## 声明配置
 
@@ -110,7 +130,9 @@ if (client.Connect() && client.SupportsActions)
 
 SDK 的 `RegisterAction` 仍调用 `RegisterActionV1`，原有 `client.Action(ownerGuid, actionId, descriptor)` 字典调用保持不变。已发布的 **1.2.1** 会忽略 `ButtonLabel`，用 `DisplayName` 显示按钮。独立按钮文案取决于实际当选的服务是否支持该字段；仅更新消费方 SDK 或 `SupportsActions` 返回 `true` 都不能保证这一点。
 
-## 切换 MOD 自己的语言
+## 接入 MOD 自己的语言
+
+仅当 MOD 需要独立于游戏语言设置文案时，才自行选择译文并更新下面的单语元数据。在交由服务自动翻译的字段上，注册翻译和翻译文件会优先于这些原文。
 
 保留同一个 tag 实例，先更新所有显示文案，再统一通知：
 
@@ -141,13 +163,13 @@ var role = Config.Bind("General", "Role", "default",
     new ConfigDescription("Role", new AcceptableValueList<string>("default", "host"), roleDisplay));
 ```
 
-纯候选选择只提交原始值，不需要通过 `StrToObj` 反解翻译；自由文本和自定义类型仍按原转换器契约解析。相同 formatter 委托可以读取变化后的 MOD 语言，不必每次创建新委托。已打开的内置下拉弹层会按同一个 ConfigEntry 恢复，重读候选集合及其格式化文字，并按原始值恢复焦点和滚动；候选重排不依赖旧索引。项目示例包含完整语言事件及租约释放。
+纯候选选择只提交原始值，不需要通过 `StrToObj` 反解翻译；自由文本和自定义类型仍按原转换器契约解析。相同 formatter 委托可以读取变化后的 MOD 语言，不必每次创建新委托。已打开的内置下拉弹层会按同一个 ConfigEntry 恢复，重读候选集合及其格式化文字，并按原始值恢复焦点和滚动；候选重排不依赖旧索引。
 
-列表打开期间约每 0.2 秒检查变化，只有候选值、文案或标题改变才更新列表。改变游戏语言只更新公共页面自身文字，不强制覆盖 MOD 的独立语言。对自定义 renderer 的 `host.Choose(title,string[],...)`，数组属于一次显示快照；renderer 在收到刷新后应重新提供自己的选项，公共服务不能推断任意业务字符串的译文。
+列表打开期间约每 0.2 秒检查变化，只有候选值、文案或标题改变才更新列表。翻译表不翻译下拉候选内容或自定义 renderer 的业务文字，不会改变 MOD 自己的语言设置。对自定义 renderer 的 `host.Choose(title,string[],...)`，数组属于一次显示快照；renderer 在收到刷新后应重新提供自己的选项。
 
 若旧 MOD 在启动时把翻译后的文字直接写进 `AcceptableValueList<string>`，仅更新标题或调用 Refresh 不会凭空产生新译文。消费方需为这些实际值提供 `ObjToStr`，或在自己的权威配置更新路径更新候选集合；保留历史 cfg 值和业务比较语义，不为换语言重 Bind、无条件重置或直接替换保存值。新配置推荐从一开始采用稳定 ID。
 
-客户端只调用 `Chainloader.PluginInfos[GUID].Instance` 上的公开 API，适用于独立服务和源码内置选优。检查 `Connect()` 后再调用；业务按钮先检查 `SupportsActions`，MOD 名称先检查 `SupportsModDisplayName`。名称、配置、动作、Renderer 注册所得租约在退出时释放，语言事件取消订阅；旧租约释放不会删掉其替代注册。源码 SDK 不会自动订阅或改变消费方的语言设置。
+客户端只调用 `Chainloader.PluginInfos[GUID].Instance` 上的公开 API，适用于独立服务和源码内置选优。检查 `Connect()` 后再调用；业务按钮、MOD 名称、翻译分别先检查 `SupportsActions`、`SupportsModDisplayName`、`SupportsTranslations`。翻译、名称、配置、动作、Renderer 注册所得租约在退出时释放；旧租约释放不会删掉其替代注册。源码 SDK 不会自动订阅或改变消费方的语言设置。
 
 ## 本地验证
 

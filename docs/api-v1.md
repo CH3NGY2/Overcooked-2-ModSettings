@@ -34,6 +34,7 @@ BepInEx 选择最高公共版本，同版本候选必须拥有相同实现；升
 | `GetStatusV1()` | `string`，`ready` 或 `unavailable`，指服务补丁可用，不代表当前前端已就绪 |
 | `RegisterConfigV1(string ownerGuid, string displayName, string description, ConfigFile config)` | `IDisposable`，覆盖该 GUID 的显示信息和配置来源 |
 | `RegisterModDisplayNameV1(string ownerGuid, string displayName)` | `IDisposable`，仅覆盖左栏和快捷键提示里的 MOD 名称；可选能力，消费者应探测此方法 |
+| `RegisterTranslationsV1(string ownerGuid, IDictionary<string,IDictionary<string,string>> translations)` | `IDisposable`，登记指定 MOD 按语言组织的静态译文；可选能力，消费者应探测此方法 |
 | `ConfigureEntryV1(ConfigEntryBase entry, IDictionary<string,object> metadata)` | `IDisposable`，覆盖配置项显示信息 |
 | `RegisterRendererV1(ConfigEntryBase entry, IDictionary<string,object> protocol)` | `IDisposable`，注册原生控件工厂 |
 | `RegisterActionV1(string ownerGuid, string actionId, IDictionary<string,object> descriptor)` | `IDisposable`，注册独立动作或配置项旁按钮；可选能力，消费者应探测此方法 |
@@ -43,11 +44,19 @@ BepInEx 选择最高公共版本，同版本候选必须拥有相同实现；升
 
 ## MOD 名称
 
-`RegisterModDisplayNameV1` 的 `ownerGuid` 和 `displayName` 均不能为 `null`、空字符串或全空白。GUID 按原样与目录中的身份以 `StringComparer.Ordinal` 精确匹配，不修剪或忽略大小写；名称会去掉首尾空白。名称优先级为：当前名称租约 → `RegisterConfigV1` 的名称 → BepInEx 插件名；没有前述来源的纯动作 MOD 用 GUID。名称租约不会注册配置或动作，也不会让原本不在目录里的 MOD 多出一个左栏项。
+`RegisterModDisplayNameV1` 的 `ownerGuid` 和 `displayName` 均不能为 `null`、空字符串或全空白。GUID 按原样与目录中的身份以 `StringComparer.Ordinal` 精确匹配，不修剪或忽略大小写；名称会去掉首尾空白。原名称依次取当前名称租约、`RegisterConfigV1` 的名称、BepInEx 插件名，没有前述来源的纯动作 MOD 用 GUID；[翻译](mod-translations.md)在这些原名称之前生效。名称租约不会注册配置或动作，也不会让原本不在目录里的 MOD 多出一个左栏项。
 
-同一 GUID 的新租约替换旧租约；应先取得新租约，再释放旧租约。释放当前租约恢复该 MOD 原本的显示名称，不恢复已被替换的名称。注册和释放仅通知名称变化，不需 `RefreshV1()`：打开时在现有约 0.2 秒刷新周期原位更新，关闭时下次打开生效。左栏按固定首位的 HostUtilities、置顶、普通分组，后两组内用 `StringComparer.Ordinal` 按 GUID 排序；改名不改变顺序、置顶、焦点、滚动、编辑和配置值。快捷键重复提示使用更新后的 MOD 名称。
+同一 GUID 的新租约替换旧租约；应先取得新租约，再释放旧租约。释放当前租约恢复原名称回退规则，不恢复已被替换的名称。注册和释放仅通知名称变化，不需 `RefreshV1()`：打开时在现有约 0.2 秒刷新周期原位更新，关闭时下次打开生效。左栏按固定首位的 HostUtilities、置顶、普通分组，后两组内用 `StringComparer.Ordinal` 按 GUID 排序；改名不改变顺序、置顶、焦点、滚动、编辑和配置值。快捷键重复提示使用更新后的 MOD 名称。
 
-此方法仍属 API v1 的可选能力。SDK 调用前先 `Connect()`，再检查 `SupportsModDisplayName`；公开 1.2.1 没有此方法，保留原显示名称，不影响配置发现。MOD 自己决定使用哪种语言以及何时重新注册，见[源码 SDK 示例](../sdk/README.md#设置左栏-mod-名称)。
+此方法仍属 API v1 的可选能力。SDK 调用前先 `Connect()`，再检查 `SupportsModDisplayName`；公开 1.2.1 没有此方法，保留原显示名称，不影响配置发现。此方法接受单个名字；需要跟随游戏语言时，新 MOD 优先用下述翻译接口。
+
+## 翻译
+
+从提供端 1.3.0 起，`RegisterTranslationsV1` 的外层字典是语言代码，内层是字段键与译文。注册时复制两层字典；同一 `ownerGuid` 的新租约替换整张表，不与旧租约合并。释放当前租约后，服务继续使用缓存的文件译文和原文。注册翻译不会创建 MOD、配置或动作。SDK 通过 `SupportsTranslations` 探测实际当选服务，调用 `RegisterTranslations` 和 `ModSettingsTranslations` 键生成器；不需额外调用 `RefreshV1()`。
+
+GUID 和字段键精确匹配，语言代码忽略大小写。空白 GUID 或 `null` 外层字典不接受；不认识的语言和 `null` 子表跳过，同一支持语言不可以写两个大小写变体。`null` 文案视为未填写，只有说明可用空字符串显式清空。打开时在常规刷新周期更新；搜索结果集合未变时保留控件、未提交编辑和焦点，已打开的内置下拉在候选值及顺序未变时保留选中和滚动。搜索结果集合变化时重新筛选，不清空搜索词。独立的显式结构刷新或动作重新注册仍遵循原重建规则。
+
+跟随游戏语言，逐字段使用 **当前语言 API → 当前语言文件 → 英文 API → 英文文件 → 原文**。原文包括原有单语 `RegisterModDisplayNameV1`、配置元数据及动作 `DisplayName` / `ButtonLabel` 等；名称、分区、标题和按钮标签不采用空白译文，说明允许显式清空。读取语言不会改变配置键、动作 ID、保存值或回调。文件在插件启动时从 `BepInEx/translate/<语言>/<MOD GUID>.txt` 加载，修改文件需重启。完整键表、文本格式及用法见 [MOD 文案翻译](mod-translations.md)。
 
 ## 元数据
 
@@ -59,9 +68,9 @@ MOD自行切换显示语言时，更新保留在 `ConfigDescription.Tags` 中的
 
 `ObjToStr`用于当前值及内置下拉的每个候选项，可按消费方自己的语言动态返回显示名；选择仍提交原始值，不把译文当保存值。显式刷新时，已打开内置下拉会在同一ConfigEntry仍有下拉编辑器时恢复，保留原始焦点值和滚动，按当前元数据和候选列表重建。列表打开时另按约0.2秒检查候选值/格式化文案变化，无变化不重建。业务语言、候选来源及历史值转换仍由消费方负责；只有旧翻译字符串的列表无法由公共服务自动翻译。见SDK下拉接入示例。
 
-公共页面自身文字跟随`Localization.GetLanguage()`的全部12种官方语言：英、法、意、德、西、俄、巴西葡萄牙、波兰、简中、日、韩、繁中；未知枚举值回退英文。开关继续使用游戏原生On/Off翻译。游戏语言变化原位更新入口、标题、搜索、工具栏、行按钮、校验提示和已打开弹层，保留编辑草稿、选区、滑条预览及输入捕获；不会替消费方修改语言设置或写cfg。消费方显式Refresh仍遵循上面的结构重建规则。
+公共页面及注册／文件译文跟随 `Localization.GetLanguage()` 的 12 种官方语言：英、法、意、德、西、俄、巴西葡萄牙、波兰、简中、日、韩、繁中；未知枚举值回退英文。开关继续使用游戏原生 On/Off 翻译。游戏语言变化不需消费方显式刷新，也不会替消费方修改语言设置或写 cfg。消费方显式 Refresh 仍遵循上述结构重建规则。
 
-`CategoryOrder`决定分区先后，高值在前；`Order`只决定分区内配置/独立动作顺序，高值在前。同一owner、同一显示Category为一个分区，普通配置和独立动作共同参与排序；调用方应给该区所有行传相同CategoryOrder。部分行未传时沿用该区显式值；若显式值冲突，统一取最高值；整个分区都未传时为0，允许负数。分区同序时按原始cfg Section（纯动作分区按稳定actionId）进行Ordinal排序，最后才按Category打破同一原始身份的平手，因此只改语言文案不会改变分区位置。行内同Order仍按显示名、原始Identity打破平手。行旁动作完全跟随原配置行，其Category/CategoryOrder不覆盖原行。元数据变化会重建目录；不修改cfg的Section/Key，不要求标题添加序号。旧服务会忽略CategoryOrder，需更新实际当选的公共实现。
+`CategoryOrder`决定分区先后，高值在前；`Order`只决定分区内配置/独立动作顺序，高值在前。同一 owner、同一原始 `Category` 为一个分区，普通配置和独立动作共同参与排序；调用方应给该区所有行传相同 `CategoryOrder`。部分行未传时沿用该区显式值；若显式值冲突，统一取最高值；整个分区都未传时为 0，允许负数。分区同序时按原始 cfg Section（纯动作分区按稳定 actionId）做 Ordinal 排序，最后才按原始 `Category` 区分；行内同 `Order` 仍按原显示名、原始身份排序。译文不参与分组或排序。行旁动作跟随原配置行，其 `Category` / `CategoryOrder` 不覆盖原行。元数据变化会重建目录；不修改 cfg 的 Section/Key，不要求标题添加序号。旧服务会忽略 `CategoryOrder`，需更新实际当选的公共实现。
 
 自动支持 bool、string、有符号/无符号整数、float/double/decimal、范围和百分比、候选值、枚举及 Flags、KeyCode、KeyboardShortcut、Color色板/Hex/透明预览、Vector2/3/4、Quaternion、Rect。自定义类型有可靠 TOML 或成对格式/解析转换器时使用文本编辑，否则显示只读原因。任意 IMGUI CustomDrawer 不会被调用或自动转为原生 UI。
 
@@ -81,9 +90,9 @@ Color行保留Hex、棋盘颜色预览和“选色”按钮。弹层有二维饱
 |---|---|
 | `Version` | 必填 `int` 1 |
 | `DisplayName` | 必填非空 `string`，动作名称，用于独立行标题、搜索和错误提示 |
-| `ButtonLabel` | 可选 `string`，只用于按钮，可包含换行（C# 字符串中的 `\n`）；未提供、为 `null` 或为空字符串时取 `DisplayName` |
+| `ButtonLabel` | 可选 `string`，只用于按钮，可包含换行（C# 字符串中的 `\n`）；没有独立按钮译文或原按钮文案时，使用当前动作标题 |
 | `Execute` | 必填 `Action`，Unity主线程业务回调 |
-| `Description` | 可选 `string`，说明/搜索 |
+| `Description` | 可选 `string`，独立行动作或行旁动作按钮聚焦时的说明；省略时行旁按钮仍可显示配置行说明；参与搜索 |
 | `Category` | 可选 `string`，独立行分类，默认 `General` |
 | `CategoryOrder` | 可选 `int`，独立动作所属分区的降序；同区与普通配置统一取值。行旁动作跟随原配置行，此字段不覆盖原分区 |
 | `Order` | 可选 `int`，默认0；独立行在分类内降序，同序按名称及稳定ID；附加按钮在原行内降序，同序按稳定ID |

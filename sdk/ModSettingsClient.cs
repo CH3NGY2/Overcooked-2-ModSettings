@@ -55,6 +55,9 @@ namespace OC2ModSettings.SDK
         }
         public IDisposable Register(string guid, string name, string description, ConfigFile config)
         { return (IDisposable)Call("RegisterConfigV1", guid, name, description, config); }
+        public bool SupportsModDisplayName { get { return Find("RegisterModDisplayNameV1") != null; } }
+        public IDisposable RegisterModDisplayName(string ownerGuid, string displayName)
+        { return (IDisposable)Call("RegisterModDisplayNameV1", ownerGuid, displayName); }
         public IDisposable Configure(ConfigEntryBase entry, IDictionary<string, object> metadata)
         { return (IDisposable)Call("ConfigureEntryV1", entry, metadata); }
         public IDisposable Renderer(ConfigEntryBase entry, IDictionary<string, object> protocol)

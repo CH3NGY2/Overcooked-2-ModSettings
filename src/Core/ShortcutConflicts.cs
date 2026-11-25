@@ -8,10 +8,10 @@ namespace OC2ModSettings
     internal sealed class ShortcutBinding
     {
         internal readonly SettingRow Row;
-        internal readonly string ModName;
+        internal readonly ModConfig Mod;
 
-        internal ShortcutBinding(SettingRow row, string modName)
-        { Row = row; ModName = modName; }
+        internal ShortcutBinding(SettingRow row, ModConfig mod)
+        { Row = row; Mod = mod; }
     }
 
     internal sealed class ShortcutConflicts
@@ -27,7 +27,7 @@ namespace OC2ModSettings
             if (toggle != null) Add(groups, seen, toggle, null);
             foreach (ModConfig mod in mods)
                 foreach (SettingRow row in mod.Rows)
-                    if (!row.Metadata.Hidden) Add(groups, seen, row, mod.Name);
+                    if (!row.Metadata.Hidden) Add(groups, seen, row, mod);
 
             foreach (List<ShortcutBinding> group in groups.Values)
             {
@@ -64,7 +64,7 @@ namespace OC2ModSettings
         { return entry != null && (entry.SettingType == typeof(KeyCode) || entry.SettingType == typeof(KeyboardShortcut)); }
 
         private static void Add(Dictionary<KeyboardShortcut, List<ShortcutBinding>> groups,
-            HashSet<ConfigEntryBase> seen, SettingRow row, string modName)
+            HashSet<ConfigEntryBase> seen, SettingRow row, ModConfig mod)
         {
             ConfigEntryBase entry = row.Entry;
             if (!Tracks(entry) || !seen.Add(entry)) return;
@@ -75,7 +75,7 @@ namespace OC2ModSettings
 
             List<ShortcutBinding> group;
             if (!groups.TryGetValue(shortcut, out group)) groups.Add(shortcut, group = new List<ShortcutBinding>());
-            group.Add(new ShortcutBinding(row, modName));
+            group.Add(new ShortcutBinding(row, mod));
         }
     }
 }

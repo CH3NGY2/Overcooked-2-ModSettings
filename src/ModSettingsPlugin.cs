@@ -35,6 +35,8 @@ namespace OC2ModSettings
             return Catalog.Registrations.Set(ownerGuid, new ConfigCatalog.Registration
                 { Name = string.IsNullOrEmpty(displayName) ? ownerGuid : displayName, Description = description, File = config });
         }
+        public IDisposable RegisterModDisplayNameV1(string ownerGuid, string displayName)
+        { return Catalog.RegisterModDisplayName(ownerGuid, displayName); }
         public IDisposable ConfigureEntryV1(ConfigEntryBase config, IDictionary<string, object> metadata)
         {
             if (config == null || metadata == null) throw new ArgumentNullException("config/metadata");

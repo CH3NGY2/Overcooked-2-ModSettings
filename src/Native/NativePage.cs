@@ -194,6 +194,7 @@ namespace OC2ModSettings
             if (language != Localization.GetLanguage())
                 RefreshLanguage();
             if (pinRevision != pinned.Revision) ReorderPinnedTabs();
+            bool shortcutsChanged = false;
             if (Catalog.ConsumeDirty())
             {
                 // Value notifications refresh in place; explicit Refresh or structural changes rebuild below.
@@ -202,12 +203,12 @@ namespace OC2ModSettings
                 if (revision != Catalog.Revision || !SameShape(mods, snapshot)) Reload(snapshot);
                 else
                 {
-                    bool shortcutsChanged = shortcutRevision != Catalog.ShortcutRevision;
+                    shortcutsChanged = shortcutRevision != Catalog.ShortcutRevision;
                     if (shortcutsChanged) RefreshShortcutConflicts(snapshot);
                     foreach (EditorRow editor in editors) editor.Refresh();
-                    if (shortcutsChanged && feedbackError == null) RefreshFeedback();
                 }
             }
+            if (!rebuilding && (RefreshModDisplayNames() || shortcutsChanged) && feedbackError == null) RefreshFeedback();
             Overlay.RefreshChoices();
         }
         private void RefreshLanguage()

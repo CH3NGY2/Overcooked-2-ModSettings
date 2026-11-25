@@ -14,17 +14,32 @@ namespace OC2ModSettings
         internal readonly LeaseTable<ConfigEntryBase, IDictionary<string, object>> Metadata;
         internal readonly LeaseTable<ConfigEntryBase, IDictionary<string, object>> Renderers;
         internal readonly LeaseTable<string, RegisteredAction> Actions;
+        private readonly LeaseTable<string, string> modDisplayNames;
         private readonly HashSet<ConfigFile> observed = new HashSet<ConfigFile>();
         private int dirty = 1;
-        private int revision, shortcutRevision;
+        private int revision, shortcutRevision, modDisplayNameRevision;
         internal int Revision { get { return Interlocked.CompareExchange(ref revision, 0, 0); } }
         internal int ShortcutRevision { get { return Interlocked.CompareExchange(ref shortcutRevision, 0, 0); } }
+        internal int ModDisplayNameRevision { get { return Interlocked.CompareExchange(ref modDisplayNameRevision, 0, 0); } }
         internal ConfigCatalog()
         {
             Registrations = new LeaseTable<string, Registration>(Invalidate);
             Metadata = new LeaseTable<ConfigEntryBase, IDictionary<string, object>>(Invalidate);
             Renderers = new LeaseTable<ConfigEntryBase, IDictionary<string, object>>(Invalidate);
             Actions = new LeaseTable<string, RegisteredAction>(Invalidate);
+            modDisplayNames = new LeaseTable<string, string>(delegate { Interlocked.Increment(ref modDisplayNameRevision); });
+        }
+        internal IDisposable RegisterModDisplayName(string ownerGuid, string displayName)
+        {
+            if (string.IsNullOrEmpty(ownerGuid) || ownerGuid.Trim().Length == 0) throw new ArgumentException("An owner GUID is required.", "ownerGuid");
+            string name = displayName == null ? null : displayName.Trim();
+            if (string.IsNullOrEmpty(name)) throw new ArgumentException("A display name is required.", "displayName");
+            return modDisplayNames.Set(ownerGuid, name);
+        }
+        internal string GetDisplayName(ModConfig mod)
+        {
+            string name;
+            return modDisplayNames.TryGet(mod.Guid, out name) ? name : mod.Name;
         }
         internal void Invalidate() { Interlocked.Increment(ref revision); MarkDirty(); }
         internal void MarkDirty() { Interlocked.Exchange(ref dirty, 1); }
@@ -100,11 +115,6 @@ namespace OC2ModSettings
             }
             foreach (ConfigFile old in new List<ConfigFile>(observed))
                 if (!used.Contains(old)) { old.SettingChanged -= Changed; old.ConfigReloaded -= Reloaded; observed.Remove(old); }
-            result.Sort(delegate(ModConfig a, ModConfig b)
-            {
-                int c = StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
-                return c == 0 ? StringComparer.Ordinal.Compare(a.Guid, b.Guid) : c;
-            });
             return result;
         }
         public void Dispose()

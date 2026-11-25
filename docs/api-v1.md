@@ -33,12 +33,21 @@ BepInEx 选择最高公共版本，同版本候选必须拥有相同实现；升
 | `GetVersionV1()` | `string`，当选实现版本 |
 | `GetStatusV1()` | `string`，`ready` 或 `unavailable`，指服务补丁可用，不代表当前前端已就绪 |
 | `RegisterConfigV1(string ownerGuid, string displayName, string description, ConfigFile config)` | `IDisposable`，覆盖该 GUID 的显示信息和配置来源 |
+| `RegisterModDisplayNameV1(string ownerGuid, string displayName)` | `IDisposable`，仅覆盖左栏和快捷键提示里的 MOD 名称；可选能力，消费者应探测此方法 |
 | `ConfigureEntryV1(ConfigEntryBase entry, IDictionary<string,object> metadata)` | `IDisposable`，覆盖配置项显示信息 |
 | `RegisterRendererV1(ConfigEntryBase entry, IDictionary<string,object> protocol)` | `IDisposable`，注册原生控件工厂 |
 | `RegisterActionV1(string ownerGuid, string actionId, IDictionary<string,object> descriptor)` | `IDisposable`，注册独立动作或配置项旁按钮；可选能力，消费者应探测此方法 |
 | `RefreshV1()` | 使目录和编辑器重建，读取当前内存配置，不做磁盘 Reload |
 
-注册表并发安全；注册/释放只标记变化，UI 在 Unity 主线程重建。消费者的 Unity 控件/委托必须在主线程操作。元数据和协议字典在注册时复制；需更新时重新注册。相同键后注册替换旧注册；旧租约释放不能删除新注册。当前租约释放后回归默认发现，不恢复更早已被替换的注册。插件结束时释放自己的租约。
+注册表并发安全；注册/释放只标记变化，UI 在 Unity 主线程更新。消费者的 Unity 控件/委托必须在主线程操作。元数据和协议字典在注册时复制；需更新时重新注册。相同键后注册替换旧注册；旧租约释放不能删除新注册。当前租约释放后恢复没有该类型覆盖时的行为，不恢复更早已被替换的注册。插件结束时释放自己的租约。
+
+## MOD 名称
+
+`RegisterModDisplayNameV1` 的 `ownerGuid` 和 `displayName` 均不能为 `null`、空字符串或全空白。GUID 按原样与目录中的身份以 `StringComparer.Ordinal` 精确匹配，不修剪或忽略大小写；名称会去掉首尾空白。名称优先级为：当前名称租约 → `RegisterConfigV1` 的名称 → BepInEx 插件名；没有前述来源的纯动作 MOD 用 GUID。名称租约不会注册配置或动作，也不会让原本不在目录里的 MOD 多出一个左栏项。
+
+同一 GUID 的新租约替换旧租约；应先取得新租约，再释放旧租约。释放当前租约恢复该 MOD 原本的显示名称，不恢复已被替换的名称。注册和释放仅通知名称变化，不需 `RefreshV1()`：打开时在现有约 0.2 秒刷新周期原位更新，关闭时下次打开生效。左栏按固定首位的 HostUtilities、置顶、普通分组，后两组内用 `StringComparer.Ordinal` 按 GUID 排序；改名不改变顺序、置顶、焦点、滚动、编辑和配置值。快捷键重复提示使用更新后的 MOD 名称。
+
+此方法仍属 API v1 的可选能力。SDK 调用前先 `Connect()`，再检查 `SupportsModDisplayName`；公开 1.2.1 没有此方法，保留原显示名称，不影响配置发现。MOD 自己决定使用哪种语言以及何时重新注册，见[源码 SDK 示例](../sdk/README.md#设置左栏-mod-名称)。
 
 ## 元数据
 

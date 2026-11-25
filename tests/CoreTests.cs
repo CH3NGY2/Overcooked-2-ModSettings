@@ -85,8 +85,8 @@ internal static partial class CoreTests
             using (PinnedMods pins = new PinnedMods(navigation))
             {
                 ModConfig host = new ModConfig { Guid = PinnedMods.FixedFirstGuid, Name = "ZZ HostUtilities" };
-                ModConfig pinned = new ModConfig { Guid = "fixture.pinned", Name = "ZZ Pinned" };
-                ModConfig normal = new ModConfig { Guid = "fixture.normal", Name = "AA Normal" };
+                ModConfig pinned = new ModConfig { Guid = "fixture.pinned", Name = "AA Pinned" };
+                ModConfig normal = new ModConfig { Guid = "fixture.normal", Name = "ZZ Normal" };
                 List<ModConfig> mods = new List<ModConfig>(new ModConfig[] { normal, pinned, host }); mods.Sort(pins.Compare);
                 Check(mods[0] == host && mods[1] == pinned && mods[2] == normal, "HostUtilities fixed row precedes pinned and ordinary MODs");
                 string oldPins = savedPins.Value; int oldRevision = pins.Revision;
@@ -95,7 +95,7 @@ internal static partial class CoreTests
                 Check(pins.Toggle(normal.Guid).Success && pins.Contains(pinned.Guid) && pins.Contains(normal.Guid)
                     && !savedPins.Value.Contains(host.Guid), "normal pin updates preserve other pins and remove legacy fixed-row entry");
                 mods.Remove(host); mods.Sort(pins.Compare);
-                Check(mods[0] == normal && mods[1] == pinned, "absent HostUtilities creates no placeholder and pinned names remain sorted");
+                Check(mods[0] == normal && mods[1] == pinned, "absent HostUtilities creates no placeholder and pinned MODs sort by GUID rather than display name");
             }
             VerifyCategoryOrder(root);
             VerifySdk(root);

@@ -35,8 +35,8 @@ namespace OC2ModSettings
             foreach (ShortcutBinding binding in group)
             {
                 if (ReferenceEquals(binding.Row.Entry, row.Entry)) continue;
-                others.Add(binding.ModName == null ? Texts.Title + " · " + Texts.TogglePanel
-                    : CompactShortcutName(binding.ModName) + " · " + CompactShortcutName(binding.Row.Metadata.Name));
+                others.Add(binding.Mod == null ? Texts.Title + " · " + Texts.TogglePanel
+                    : CompactShortcutName(Catalog.GetDisplayName(binding.Mod)) + " · " + CompactShortcutName(binding.Row.Metadata.Name));
                 if (others.Count == 2) break;
             }
             int remaining = group.Count - 1 - others.Count;

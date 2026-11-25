@@ -14,7 +14,7 @@ namespace ModSettingsExample
         private readonly ModSettingsAttributes roleDisplay = new ModSettingsAttributes { CategoryOrder = 100, Order = 18 };
         private ConfigEntry<string> language;
         private ConfigEntry<bool> featureEnabled;
-        private IDisposable display, renderer, action, attached;
+        private IDisposable modName, renderer, action, attached;
         private void Start()
         {
             language = Config.Bind("Language", "Language", "en", new ConfigDescription("Settings display language",
@@ -46,8 +46,8 @@ namespace ModSettingsExample
             try
             {
                 if (!client.Connect()) return; // Business behavior and ConfigEntry remain independent of the service.
-                Replace(ref display, client.Register(Info.Metadata.GUID, chinese ? "示例 MOD" : "Example MOD",
-                    chinese ? "SDK 接入示例" : "SDK consumer example", Config));
+                if (client.SupportsModDisplayName)
+                    Replace(ref modName, client.RegisterModDisplayName(Info.Metadata.GUID, chinese ? "示例 MOD" : "Example MOD"));
                 if (client.SupportsActions)
                 {
                     Replace(ref action, client.RegisterAction(Info.Metadata.GUID, "check",
@@ -62,6 +62,7 @@ namespace ModSettingsExample
                             Entry = featureEnabled, ButtonLabel = chinese ? "查看详情" : "View details"
                         }));
                 }
+                else client.Refresh();
             }
             catch (Exception error) { Logger.LogWarning("Optional MOD Settings integration: " + error.Message); }
         }
@@ -74,7 +75,7 @@ namespace ModSettingsExample
         {
             if (language != null) language.SettingChanged -= OnLanguageChanged;
             if (attached != null) attached.Dispose(); if (action != null) action.Dispose();
-            if (renderer != null) renderer.Dispose(); if (display != null) display.Dispose();
+            if (renderer != null) renderer.Dispose(); if (modName != null) modName.Dispose();
         }
     }
 }

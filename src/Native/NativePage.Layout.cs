@@ -11,6 +11,7 @@ namespace OC2ModSettings
         private bool contentBuilt, builtAdvanced;
         private T17EventSystem contentDomain;
         private Coroutine initialBuild;
+        private int modDisplayNameRevision;
         internal bool ContentReady { get { return contentBuilt && !rebuilding; } }
         private void RefreshContent()
         {
@@ -25,6 +26,7 @@ namespace OC2ModSettings
             // Values can change while hidden without a structural API refresh. Keep the existing
             // controls and callbacks, but always read the current ConfigEntry values on reopening.
             RefreshShortcutConflicts(snapshot);
+            RefreshModDisplayNames();
             foreach (EditorRow editor in editors) editor.Refresh();
             WireNavigation(); RefreshFeedback(); RefreshPins();
             StopAllCoroutines(); StartCoroutine(RestoreLayout(false, false, false));
@@ -79,7 +81,7 @@ namespace OC2ModSettings
                 for (int i = 0; i < mods.Count; i++)
                 {
                     ModConfig mod = mods[i];
-                    T17Button button = NativeUi.CloneButton(ButtonTemplate, Left.Content, "Mod_" + mod.Guid, mod.Name,
+                    T17Button button = NativeUi.CloneButton(ButtonTemplate, Left.Content, "Mod_" + mod.Guid, Catalog.GetDisplayName(mod),
                         delegate { Activate(mod.Guid); }, this);
                     NativeUi.Box(button.GetComponent<RectTransform>(), ModTabInset, i * 72, Mathf.Max(100, width - 2 * ModTabInset), 68);
                     foreach (T17Text text in button.GetComponentsInChildren<T17Text>(true))
@@ -259,11 +261,19 @@ namespace OC2ModSettings
                 else ShowCommitError(failed, error);
             });
         }
+        private bool RefreshModDisplayNames()
+        {
+            int revision = Catalog.ModDisplayNameRevision;
+            if (modDisplayNameRevision == revision) return false;
+            modDisplayNameRevision = revision;
+            UpdateSelectionMarker();
+            return true;
+        }
         private void UpdateSelectionMarker()
         {
             for (int i = 0; i < tabs.Count; i++)
             {
-                NativeUi.Label(tabs[i].transform, (mods[i] == active ? "● " : "") + mods[i].Name);
+                NativeUi.Label(tabs[i].transform, (mods[i] == active ? "● " : "") + Catalog.GetDisplayName(mods[i]));
             }
         }
         private void WireNavigation()

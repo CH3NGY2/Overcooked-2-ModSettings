@@ -69,6 +69,18 @@ public sealed partial class ModSettingsUnityTests
                 FocusShortcutConflictControl(page, rebind); yield return null; yield return null;
                 Check(HasShortcutConflictDetail(help.text, shared.ToString(), peerName, "PeerKey", singleHelp),
                     "native keyboard focus shows the conflicting MOD and entry instead of the original Description");
+                const string renamedPeer = "Renamed shortcut peer";
+                using (ModSettingsPlugin.Instance.RegisterModDisplayNameV1(peer, renamedPeer))
+                {
+                    yield return new WaitForSecondsRealtime(.35f); yield return null;
+                    Check(HasShortcutConflictDetail(help.text, shared.ToString(), renamedPeer, "PeerKey", singleHelp)
+                        && !help.text.Contains(peerName) && page.Domain.currentSelectedGameObject == rebind.gameObject
+                        && singleRow == page.Right.Content.Find("Setting_Bindings_Single"),
+                        "display-name-only registration refreshes a visible conflict detail without disturbing its row or focus");
+                }
+                yield return new WaitForSecondsRealtime(.35f); yield return null;
+                Check(HasShortcutConflictDetail(help.text, shared.ToString(), peerName, "PeerKey", singleHelp),
+                    "releasing the current display-name lease restores the original owner name in visible details");
                 Submit(rebind, page); yield return null; yield return null;
                 Check(page.Domain.IsDisabled() && Caption(rebind.transform) == Texts.PressKey
                     && help.text.Contains(Texts.PressKey) && !help.text.Contains(peerName),

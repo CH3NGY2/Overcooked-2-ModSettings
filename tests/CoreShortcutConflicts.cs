@@ -44,9 +44,9 @@ internal static partial class CoreTests
         Check(singles != null && singles.Count == 4 && singles == conflicts.Find(exact.Entry)
             && singles == conflicts.Find(readOnly.Entry) && singles == conflicts.Find(toggle.Entry),
             "same and cross-MOD single-key bindings share one group, including the explicit panel toggle");
-        Check(singles[0].Row == toggle && singles[0].ModName == null,
+        Check(singles[0].Row == toggle && singles[0].Mod == null,
             "panel toggle uses its explicit hidden descriptor once, instead of its catalog alias");
-        Check(singles[1].Row == single && singles[1].ModName == firstMod.Name && singles[3].ModName == secondMod.Name,
+        Check(singles[1].Row == single && singles[1].Mod == firstMod && singles[3].Mod == secondMod,
             "duplicate descriptors retain catalog row and MOD identity while aliases do not add candidates");
         Check(singles.IsReadOnly && conflicts.Find(null) == null,
             "callers get a read-only group and no matches for action-only rows");

@@ -7,7 +7,7 @@ SDK 随本仓库源码提供，命名空间为 `OC2ModSettings.SDK`，适用 Bep
 推荐将本目录作为源码复制或链接进自己的 MOD：
 
 - [ModSettingsAttributes.cs](ModSettingsAttributes.cs)：配置项的显示声明；仅使用 BCL 类型，可以单独复制。
-- [ModSettingsClient.cs](ModSettingsClient.cs)：连接实际当选服务、刷新、注册业务按钮和原生编辑器；内含强类型动作描述 `ModSettingsAction`。只依赖 BepInEx 及其 Unity 运行时，不引用服务 DLL。
+- [ModSettingsClient.cs](ModSettingsClient.cs)：连接实际当选服务、更新 MOD 名称、刷新配置文案、注册业务按钮和原生编辑器；内含强类型动作描述 `ModSettingsAction`。只依赖 BepInEx 及其 Unity 运行时，不引用服务 DLL。
 - [ModSettings.SDK.projitems](ModSettings.SDK.projitems)：传统 MSBuild 项目可导入的源码清单，不是额外的运行时 DLL。
 
 传统 `.csproj` 可以导入：
@@ -26,6 +26,34 @@ using OC2ModSettings.SDK;
 ```
 
 `BepInDependency` 放在自己的 `BaseUnityPlugin` 类上。现成的[完整消费者](../examples/ConsumerPlugin.cs)包含语言切换、独立动作、行旁按钮、原生 Renderer 和退出释放；其代码无需服务 DLL 引用即可编译。改命名空间不会影响 Attributes 识别，但必须保留类型名 `ModSettingsAttributes`、公共实例字段名称及类型；使用混淆器时应保留这些成员。
+
+## 设置左栏 MOD 名称
+
+用 `RegisterModDisplayName` 单独设置 MOD 在左栏和快捷键重复提示中的名称，不需要为此调用 `Register`、重新绑定配置或改变插件 GUID。在初始化或 MOD 自己的语言改变时调用，例如在 `BaseUnityPlugin` 子类中：
+
+```csharp
+private readonly ModSettingsClient client = new ModSettingsClient();
+private IDisposable modNameLease;
+
+private void UpdateModName(bool chinese)
+{
+    try
+    {
+        if (!client.Connect() || !client.SupportsModDisplayName) return;
+        IDisposable next = client.RegisterModDisplayName(Info.Metadata.GUID,
+            chinese ? "示例 MOD" : "Example MOD");
+        IDisposable previous = modNameLease;
+        modNameLease = next;
+        if (previous != null) previous.Dispose();
+    }
+    catch (Exception error)
+    {
+        Logger.LogWarning("Optional MOD Settings name: " + error.Message);
+    }
+}
+```
+
+服务不存在或不支持此方法时直接跳过；卸载 MOD 时释放 `modNameLease` 并取消订阅语言事件。无需调用 `Refresh()`，已打开的面板会原位更新名称，不打断编辑；未打开则下次打开生效。更换名称不会新增目录项；名称优先级、输入限制与租约规则见 [API](../docs/api-v1.md#mod-名称)。
 
 ## 声明配置
 
@@ -94,7 +122,7 @@ featureDisplay.Category = Translate("General");
 if (client.Connect()) client.Refresh();
 ```
 
-`Translate` 和 `client` 为消费方自身的翻译方法及客户端实例。集中在主线程完成本轮修改，调用方捕获可选接入错误；后台翻译完成后应先切回主线程。无需重新 Bind，不修改历史 section/key，也不调用磁盘 Reload；`CategoryOrder`、`Order` 使用稳定值，不随翻译重新计算。
+`Translate` 和 `client` 为消费方自身的翻译方法及客户端实例。集中在主线程完成本轮修改，调用方捕获可选接入错误；后台翻译完成后应先切回主线程。无需重新 Bind，不修改历史 section/key，也不调用磁盘 Reload；`CategoryOrder`、`Order` 使用稳定值，不随翻译重新计算。仅更新左栏名称不需要刷新；如果同时修改了配置行 tag，则仍按配置行刷新规则通知。
 
 修改动作标题或按钮文字时，用同一 `ownerGuid` / `actionId` 重新注册；先取得新租约，再释放旧租约。动作参数在每次注册时取快照，仅修改原对象或字典再调用 `Refresh()` 不会更新动作。注册本身会触发刷新，因此先批量修改 tag，再注册有变化的动作；若只改了 tag，批量更新后调用一次 `Refresh()` 即可。
 
@@ -119,7 +147,7 @@ var role = Config.Bind("General", "Role", "default",
 
 若旧 MOD 在启动时把翻译后的文字直接写进 `AcceptableValueList<string>`，仅更新标题或调用 Refresh 不会凭空产生新译文。消费方需为这些实际值提供 `ObjToStr`，或在自己的权威配置更新路径更新候选集合；保留历史 cfg 值和业务比较语义，不为换语言重 Bind、无条件重置或直接替换保存值。新配置推荐从一开始采用稳定 ID。
 
-客户端只调用 `Chainloader.PluginInfos[GUID].Instance` 上的公开 API，适用于独立服务和源码内置选优。检查 `Connect()` 后再调用；业务按钮先检查 `SupportsActions`。配置、动作、Renderer 注册所得租约在退出时释放，语言事件取消订阅；旧租约释放不会删掉其替代注册。源码 SDK 不会自动订阅或改变消费方的语言设置。
+客户端只调用 `Chainloader.PluginInfos[GUID].Instance` 上的公开 API，适用于独立服务和源码内置选优。检查 `Connect()` 后再调用；业务按钮先检查 `SupportsActions`，MOD 名称先检查 `SupportsModDisplayName`。名称、配置、动作、Renderer 注册所得租约在退出时释放，语言事件取消订阅；旧租约释放不会删掉其替代注册。源码 SDK 不会自动订阅或改变消费方的语言设置。
 
 ## 本地验证
 

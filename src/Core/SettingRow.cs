@@ -54,6 +54,7 @@ namespace OC2ModSettings
     internal sealed class ModConfig
     {
         internal string Guid, Name, Description;
+        internal Version Version;
         internal readonly List<SettingRow> Rows = new List<SettingRow>();
     }
 }

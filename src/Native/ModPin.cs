@@ -8,6 +8,7 @@ namespace OC2ModSettings
     internal sealed class ModPin : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         internal T17Button Owner, Button;
+        internal T17Text Title;
         internal string Guid;
         private NativePage page;
         private CanvasGroup visibility;
@@ -15,6 +16,7 @@ namespace OC2ModSettings
         internal static ModPin Create(NativePage page, T17Button owner, string guid)
         {
             ModPin pin = owner.gameObject.AddComponent<ModPin>(); pin.page = page; pin.Owner = owner; pin.Guid = guid;
+            pin.Title = owner.GetComponentInChildren<T17Text>(true);
             if (PinnedMods.IsFixed(guid)) return pin;
             RectTransform root = NativeUi.Rect(owner.transform, "Pin", new Vector2(1, .5f), new Vector2(1, .5f));
             root.sizeDelta = new Vector2(42, 42); root.anchoredPosition = new Vector2(-27, 0);

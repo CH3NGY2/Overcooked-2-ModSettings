@@ -64,8 +64,7 @@ namespace OC2ModSettings
             {
                 BaseUnityPlugin instance = pair.Value.Instance;
                 if (instance == null) continue;
-                sources[pair.Key] = new Registration { Name = pair.Value.Metadata.Name,
-                    Description = pair.Value.Metadata.Version.ToString(), File = instance.Config };
+                sources[pair.Key] = new Registration { Name = pair.Value.Metadata.Name, File = instance.Config };
             }
             foreach (string key in Registrations.Keys)
             {
@@ -116,7 +115,13 @@ namespace OC2ModSettings
                 foreach (SettingRow row in mod.Rows) row.Actions.Sort(delegate(RegisteredAction a, RegisteredAction b)
                 { int c = b.Order.CompareTo(a.Order); return c == 0 ? StringComparer.Ordinal.Compare(a.Id, b.Id) : c; });
                 CategorySort.Sort(mod.Rows);
-                if (mod.Rows.Count > 0) result.Add(mod);
+                if (mod.Rows.Count > 0)
+                {
+                    PluginInfo loaded;
+                    if (Chainloader.PluginInfos.TryGetValue(mod.Guid, out loaded) && loaded.Instance != null)
+                        mod.Version = loaded.Metadata.Version;
+                    result.Add(mod);
+                }
             }
             foreach (ConfigFile old in new List<ConfigFile>(observed))
                 if (!used.Contains(old)) { old.SettingChanged -= Changed; old.ConfigReloaded -= Reloaded; observed.Remove(old); }

@@ -83,22 +83,50 @@ namespace OC2ModSettings
                     T17Button button = NativeUi.CloneButton(ButtonTemplate, Left.Content, "Mod_" + mod.Guid, Catalog.GetDisplayName(mod),
                         delegate { Activate(mod.Guid); }, this);
                     NativeUi.Box(button.GetComponent<RectTransform>(), ModTabInset, i * 72, Mathf.Max(100, width - 2 * ModTabInset), 68);
-                    foreach (T17Text text in button.GetComponentsInChildren<T17Text>(true))
-                    {
-                        text.fontSize = 23; text.resizeTextForBestFit = false; text.lineSpacing = 1; text.verticalOverflow = VerticalWrapMode.Truncate;
-                        text.rectTransform.offsetMax = new Vector2(-58, -3);
-                    }
                     button.SetEventSystem(Domain);
                     RowFocus focus = button.gameObject.AddComponent<RowFocus>(); focus.Column = Left; focus.Row = button.GetComponent<RectTransform>();
                     focus.Selected = delegate { onRight = false; };
                     tabs.Add(button);
-                    ModPin.Create(this, button, mod.Guid);
+                    LayoutTabTitle(ModPin.Create(this, button, mod.Guid), mod);
                     if (distribute && budget.ElapsedMilliseconds >= 4)
                     { yield return null; budget.Reset(); budget.Start(); }
                 }
                 Left.Height(mods.Count * 72);
             }
             finally { Left.Content.gameObject.SetActive(true); }
+        }
+        private void LayoutTabTitle(ModPin pin, ModConfig mod)
+        {
+            T17Text title = pin.Title;
+            title.fontSize = 23;
+            title.resizeTextForBestFit = false;
+            title.lineSpacing = 1;
+            title.verticalOverflow = VerticalWrapMode.Truncate;
+
+            const float gap = 10;
+            float rightInset = pin.Button == null ? gap : gap - ((RectTransform)pin.Button.transform).offsetMin.x;
+            if (mod.Version != null)
+            {
+                const int fontSize = 18;
+                T17Text version = NativeUi.Text(BodyTextTemplate, pin.Owner.transform, "Version", "v" + mod.Version, fontSize);
+                version.alignment = TextAnchor.MiddleRight;
+                version.color = title.color;
+                version.resizeTextForBestFit = false;
+                float preferred = Mathf.Ceil(version.preferredWidth) + 4;
+                float available = ((RectTransform)pin.Owner.transform).rect.width - rightInset - title.rectTransform.offsetMin.x - gap;
+                float width = Mathf.Min(preferred, available * .5f);
+                version.resizeTextMinSize = 6;
+                version.resizeTextMaxSize = fontSize;
+                version.resizeTextForBestFit = width < preferred;
+
+                RectTransform stamp = version.rectTransform;
+                stamp.anchorMin = new Vector2(1, 0);
+                stamp.anchorMax = Vector2.one;
+                stamp.offsetMin = new Vector2(-rightInset - width, 3);
+                stamp.offsetMax = new Vector2(-rightInset, -3);
+                rightInset += width + gap;
+            }
+            title.rectTransform.offsetMax = new Vector2(-rightInset, -3);
         }
         private void Activate(string guid)
         {
@@ -266,7 +294,7 @@ namespace OC2ModSettings
         {
             for (int i = 0; i < tabs.Count; i++)
             {
-                NativeUi.Label(tabs[i].transform, (mods[i] == active ? "● " : "") + Catalog.GetDisplayName(mods[i]));
+                tabs[i].GetComponent<ModPin>().Title.SetNonLocalizedText((mods[i] == active ? "● " : "") + Catalog.GetDisplayName(mods[i]));
             }
         }
         private void CollectRightControls()

@@ -1,5 +1,8 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
+using BepInEx;
+using BepInEx.Bootstrap;
 using BepInEx.Configuration;
 using OC2ModSettings;
 using UnityEngine;
@@ -8,6 +11,89 @@ using UnityEngine.UI;
 
 public sealed partial class ModSettingsUnityTests
 {
+    private IEnumerator VerifyModVersions(NativePage page)
+    {
+        Transform fixedRow = page.Left.Content.Find("Mod_" + PinnedMods.FixedFirstGuid);
+        PluginInfo fixedPlugin;
+        if (fixedRow != null && Chainloader.PluginInfos.TryGetValue(PinnedMods.FixedFirstGuid, out fixedPlugin) && fixedPlugin.Instance != null)
+        {
+            Transform fixedVersion = fixedRow.Find("Version");
+            Check(fixedVersion != null && fixedVersion.GetComponent<T17Text>().text == "v" + fixedPlugin.Metadata.Version,
+                "the fixed MOD row shows its actual BepInEx version without a pin");
+        }
+        Transform unknown = page.Left.Content.Find("Mod_fixture.00");
+        Check(unknown != null && unknown.Find("Version") == null,
+            "an SDK config owner without loaded plugin metadata has no version label");
+
+        const string longName = "Long configurable MOD name / 用于检查长名称布局的测试模组";
+        const string renamed = "Renamed long configuration MOD / 更名后的测试模组";
+        string owner = Info.Metadata.GUID;
+        string expected = "v" + Chainloader.PluginInfos[owner].Metadata.Version;
+        ConfigFile config = new ConfigFile(Path.Combine(output, "fixture-version.cfg"), false);
+        config.SaveOnConfigSet = false;
+        config.Bind("General", "Enabled", true, "Version display fixture");
+        using (ModSettingsPlugin.Instance.RegisterConfigV1(owner, longName, "This is a configuration description", config))
+        {
+            yield return new WaitForSecondsRealtime(.35f);
+            RectTransform row = page.Left.Content.Find("Mod_" + owner) as RectTransform;
+            Check(row != null, "the explicitly registered test plugin has a MOD row");
+            ModPin pin = row.GetComponent<ModPin>();
+            Transform versionChild = row.Find("Version");
+            T17Text version = versionChild == null ? null : versionChild.GetComponent<T17Text>();
+            Check(pin.Title.text == longName && version != null && version.text == expected,
+                "the long name and actual plugin version survive an SDK config override with a different description");
+
+            page.Left.Reveal(row);
+            page.Domain.SetSelectedGameObject(row.gameObject);
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Rect titleBounds = BoundsIn(pin.Title.rectTransform, row);
+            Rect versionBounds = BoundsIn(version.rectTransform, row);
+            Rect pinBounds = BoundsIn((RectTransform)pin.Button.transform, row);
+            Check(versionBounds.xMin - titleBounds.xMax >= 8 && pinBounds.xMin - versionBounds.xMax >= 8
+                && Mathf.Abs(versionBounds.center.y - pinBounds.center.y) < .1f
+                && versionBounds.width >= version.preferredWidth - .1f,
+                "the complete version is centered vertically between the long name and the pin with separate bounds");
+
+            Canvas canvas = row.GetComponentInParent<Canvas>();
+            GraphicRaycaster raycaster = row.GetComponentInParent<GraphicRaycaster>();
+            Camera camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : raycaster.eventCamera;
+            RectTransform versionRect = version.rectTransform;
+            PointerEventData pointer = new PointerEventData(page.Domain) {
+                position = RectTransformUtility.WorldToScreenPoint(camera, versionRect.TransformPoint(versionRect.rect.center))
+            };
+            List<RaycastResult> hits = new List<RaycastResult>();
+            page.Domain.RaycastAll(pointer, hits);
+            Check(!version.raycastTarget && hits.Count > 0
+                && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == row.gameObject,
+                "the first real canvas hit over the version routes clicks to the MOD row");
+            CheckRaycast(pin.Button, page.Domain, "the adjacent pin still receives the real canvas hit");
+            File.WriteAllLines(Path.Combine(output, "mod-versions-geometry.txt"), new string[] {
+                "Screen=" + Screen.width + "x" + Screen.height, "Name=" + pin.Title.text, "Version=" + version.text,
+                "NameBounds=" + titleBounds, "VersionBounds=" + versionBounds, "PinBounds=" + pinBounds,
+                "NameGap=" + (versionBounds.xMin - titleBounds.xMax), "PinGap=" + (pinBounds.xMin - versionBounds.xMax),
+                "FirstVersionHit=" + hits[0].gameObject.name
+            });
+            ScreenCapture.CaptureScreenshot(Path.Combine(output, "mod-versions.png"));
+            yield return new WaitForEndOfFrame();
+            yield return null;
+
+            using (ModSettingsPlugin.Instance.RegisterModDisplayNameV1(owner, renamed))
+            {
+                yield return new WaitForSecondsRealtime(.35f);
+                Check(page.Left.Content.Find("Mod_" + owner) == row && pin.Title.text == renamed && version.text == expected,
+                    "a live SDK rename updates only the title and retains the version label");
+            }
+        }
+        yield return new WaitForSecondsRealtime(.35f);
+        RectTransform current = page.Left.Content.Find("Mod_" + PageMemory.Selected) as RectTransform;
+        page.Left.Reveal(current);
+        if (current != null) page.Domain.SetSelectedGameObject(current.gameObject);
+        yield return null;
+        yield return null;
+    }
+
     private IEnumerator VerifyPins(NativePage page)
     {
         T17Button active = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>();

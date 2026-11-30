@@ -243,7 +243,7 @@ namespace OC2ModSettings
             if (a.Count != b.Count) return false;
             for (int i = 0; i < a.Count; i++)
             {
-                if (a[i].Guid != b[i].Guid || a[i].Name != b[i].Name || a[i].Description != b[i].Description
+                if (a[i].Guid != b[i].Guid || a[i].Name != b[i].Name || a[i].Description != b[i].Description || a[i].Version != b[i].Version
                     || a[i].Rows.Count != b[i].Rows.Count) return false;
                 for (int j = 0; j < a[i].Rows.Count; j++)
                 {

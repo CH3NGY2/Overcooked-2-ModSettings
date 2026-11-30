@@ -232,6 +232,7 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         IEnumerator overlays = VerifyOverlayDismiss(page); while (overlays.MoveNext()) yield return overlays.Current;
         IEnumerator scrollbars = VerifyScrollbars(page); while (scrollbars.MoveNext()) yield return scrollbars.Current;
         IEnumerator pins = VerifyPins(page); while (pins.MoveNext()) yield return pins.Current;
+        IEnumerator versions = VerifyModVersions(page); while (versions.MoveNext()) yield return versions.Current;
         IEnumerator editing = VerifyEditing(page); while (editing.MoveNext()) yield return editing.Current;
         if (fixtureCount > 1) { IEnumerator interactions = VerifyInteractions(page); while (interactions.MoveNext()) yield return interactions.Current; }
         IEnumerator types = VerifyTypeEditors(page); while (types.MoveNext()) yield return types.Current;

@@ -22,7 +22,9 @@ namespace OC2ModSettings
         internal void Paint(bool active)
         {
             lit = active;
-            Color color = active && control.IsInteractable() ? Page.Palette.Highlight : Page.Palette.Normal;
+            ModPin modPin = control.GetComponent<ModPin>();
+            Color color = modPin != null && Page.IsActiveMod(modPin.Guid) ? Page.Palette.Selected
+                : active && control.IsInteractable() ? Page.Palette.Highlight : Page.Palette.Normal;
             if (!control.IsInteractable()) color.a = .45f;
             // A cloned Selectable may still have a native tint tween running on its Graphic.
             // Setting transition=None and the current tint alone does not stop that coroutine.

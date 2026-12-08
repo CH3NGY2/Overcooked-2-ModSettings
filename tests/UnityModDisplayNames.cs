@@ -29,7 +29,7 @@ public sealed partial class ModSettingsUnityTests
             IDisposable originalLease = null, replacement = null, actionNameLease = null;
             try
             {
-                if (!wasPinned) Submit(activeTab.GetComponent<ModPin>().Button, page);
+                if (!wasPinned) page.TogglePin(owner);
                 Submit(activeTab, page); yield return null; yield return null; yield return null;
                 Check(pins.Contains(owner) && PageMemory.Selected == owner && ModDisplayTabOrderIsStable(page, pins),
                     "MOD tabs sort by ordinal GUID within fixed, pinned and unpinned groups");
@@ -52,12 +52,12 @@ public sealed partial class ModSettingsUnityTests
                 originalLease = client.RegisterModDisplayName(owner, firstName);
                 actionNameLease = client.RegisterModDisplayName(actionOwner, actionName);
                 yield return new WaitForSecondsRealtime(.35f); yield return null;
-                Check(Caption(activeTab) == "● " + firstName && Caption(actionTab) == actionName,
+                Check(Caption(activeTab) == firstName && Caption(actionTab) == actionName,
                     "one SDK call per GUID updates config and action-only tab captions without an explicit Refresh");
                 replacement = client.RegisterModDisplayName(owner, secondName);
                 originalLease.Dispose(); originalLease = null;
                 yield return new WaitForSecondsRealtime(.35f); yield return null;
-                Check(Caption(activeTab) == "● " + secondName && PageMemory.Selected == owner
+                Check(Caption(activeTab) == secondName && PageMemory.Selected == owner
                     && pins.Contains(owner) && activeTab.GetComponent<ModPin>().Guid == owner,
                     "re-registering the same GUID wins over disposal of its old lease and preserves selection and pin identity");
                 bool sameTabs = page.Left.Content.childCount == originalTabs.Length;

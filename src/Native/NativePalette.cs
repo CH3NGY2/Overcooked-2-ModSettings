@@ -8,11 +8,12 @@ namespace OC2ModSettings
     {
         private static readonly Color DefaultNormal = new Color32(90, 150, 190, 255);
         private static readonly Color DefaultHighlight = new Color32(255, 163, 57, 255);
-        internal readonly Color Normal, Highlight, Row, Category;
+        internal readonly Color Normal, Highlight, Selected, Row, Category;
 
         private NativePalette(Color normal, Color highlight)
         {
             Normal = normal; Highlight = highlight;
+            Selected = Color.Lerp(normal, Color.black, .34f);
             Row = Color.Lerp(normal, Color.white, .2f);
             Category = Color.Lerp(normal, Color.black, .12f);
         }

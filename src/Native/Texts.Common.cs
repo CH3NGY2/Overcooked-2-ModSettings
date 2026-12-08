@@ -19,6 +19,8 @@ namespace OC2ModSettings
             t.Add(UiText.Close, new string[] { "Close", "Fermer", "Chiudi", "Schließen", "Cerrar", "Закрыть", "Fechar", "Zamknij", "关闭", "閉じる", "닫기", "關閉" });
             t.Add(UiText.Refresh, new string[] { "Refresh", "Actualiser", "Aggiorna", "Aktualisieren", "Actualizar", "Обновить", "Atualizar", "Odśwież", "刷新", "更新", "새로 고침", "重新整理" });
             t.Add(UiText.Loading, new string[] { "Loading MOD settings…", "Chargement des paramètres…", "Caricamento impostazioni mod…", "Mod-Einstellungen werden geladen…", "Cargando ajustes de mods…", "Загрузка настроек модов…", "Carregando configurações de mods…", "Wczytywanie ustawień modów…", "正在读取 MOD 设置…", "MOD 設定を読み込み中…", "모드 설정 불러오는 중…", "正在讀取 MOD 設定…" });
+            t.Add(UiText.Pin, new string[] { "Pin", "Épingler", "Fissa", "Anheften", "Fijar", "Закрепить", "Fixar", "Przypnij", "置顶", "ピン留め", "고정", "置頂" });
+            t.Add(UiText.Unpin, new string[] { "Unpin", "Retirer l’épingle", "Rimuovi pin", "Lösen", "Desfijar", "Открепить", "Desafixar", "Odepnij", "取消置顶", "ピン留めを解除", "고정 해제", "取消置頂" });
         }
     }
 }

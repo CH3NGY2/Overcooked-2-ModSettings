@@ -8,7 +8,7 @@ namespace OC2ModSettings
     {
         private PinnedMods pinned;
         private int pinRevision;
-        private ModPin hoveredPin;
+        private PinContextMenu pinMenu;
         private int CompareMods(ModConfig a, ModConfig b)
         { return pinned.Compare(a, b); }
         internal void TogglePin(string guid)
@@ -17,8 +17,17 @@ namespace OC2ModSettings
             CommitResult result = pinned.Toggle(guid); ReorderPinnedTabs();
             if (!result.Success) ShowError(result.Error);
         }
+        internal bool IsActiveMod(string guid) { return active != null && active.Guid == guid; }
+        internal bool IsPinned(string guid) { return pinned.Contains(guid); }
+        internal void OpenPinMenu(string guid, Vector2 position)
+        {
+            if (pinMenu != null) pinMenu.Close();
+            pinMenu = PinContextMenu.Open(this, guid, position);
+        }
+        internal void ClosePinMenu(PinContextMenu menu) { if (pinMenu == menu) pinMenu = null; }
         private void ReorderPinnedTabs()
         {
+            float leftScroll = Left.Content.anchoredPosition.y, rightScroll = Right.Content.anchoredPosition.y;
             mods.Sort(CompareMods); pinRevision = pinned.Revision;
             Dictionary<string, int> order = new Dictionary<string, int>();
             for (int i = 0; i < mods.Count; i++) order[mods[i].Guid] = i;
@@ -28,21 +37,18 @@ namespace OC2ModSettings
                 tabs[i].transform.SetSiblingIndex(i);
                 NativeUi.Box(tabs[i].GetComponent<RectTransform>(), 4, i * 72, Mathf.Max(100, Left.Viewport.rect.width - 8), 68);
             }
+            Left.Content.anchoredPosition = new Vector2(0, leftScroll);
+            Right.Content.anchoredPosition = new Vector2(0, rightScroll);
             WireNavigation(); UpdateSelectionMarker(); RefreshPins();
         }
-        internal void PinSelected() { onRight = false; RefreshPins(); }
-        internal void HoverPin(ModPin pin) { hoveredPin = pin; RefreshPins(); }
-        internal void LeavePin(ModPin pin) { if (hoveredPin == pin) hoveredPin = null; RefreshPins(); }
         internal void RefreshPins()
         {
-            GameObject selected = Domain == null ? null : Domain.currentSelectedGameObject;
-            ModPin focused = selected == null ? null : selected.GetComponentInParent<ModPin>();
-            ModPin visible = focused != null && focused.Button != null && selected == focused.Button.gameObject ? focused : (hoveredPin != null ? hoveredPin : focused);
             foreach (T17Button tab in tabs)
             {
                 ModPin pin = tab.GetComponent<ModPin>(); bool isPinned = pinned.Contains(pin.Guid);
-                pin.Show(isPinned || pin == visible, isPinned);
+                pin.Refresh(IsActiveMod(pin.Guid), isPinned);
             }
+            if (pinMenu != null) pinMenu.RefreshLanguage();
         }
     }
 }

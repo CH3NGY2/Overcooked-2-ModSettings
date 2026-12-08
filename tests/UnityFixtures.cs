@@ -47,7 +47,9 @@ public sealed partial class ModSettingsUnityTests
     private IEnumerator VerifyEditing(NativePage page)
     {
         Transform row = page.Right.Content.Find("Setting_Types_boolean");
+        Check(row != null, "the active fixture page still exposes its boolean setting row");
         T17Button toggle = row.Find("Toggle").GetComponent<T17Button>();
+        Check(toggle != null, "the boolean setting still has its native toggle control");
         ExecuteEvents.Execute(toggle.gameObject, new BaseEventData(page.Domain), ExecuteEvents.submitHandler);
         yield return null;
         Check((bool)fixture["Types", "boolean"].BoxedValue, "native toggle commits owning ConfigFile");

@@ -49,7 +49,7 @@ public sealed partial class ModSettingsUnityTests
         Submit(second, page); yield return null; yield return null; yield return null;
         Submit(first, page); yield return null; yield return null; yield return null; yield return null;
         Check(Mathf.Abs(page.Right.Content.anchoredPosition.y - remembered) < 1, "per-MOD right scroll restored");
-        Selectable returnRight = first.GetComponent<ModPin>().Button.navigation.selectOnRight;
+        Selectable returnRight = first.navigation.selectOnRight;
         Check(returnRight.transform.IsChildOf(page.Right.Content.Find("Setting_Types_vector3")), "return-right targets remembered row");
         Check(returnRight.name == rememberedChild, "return-right preserves compound child focus");
         float leftBefore = page.Left.Content.anchoredPosition.y;

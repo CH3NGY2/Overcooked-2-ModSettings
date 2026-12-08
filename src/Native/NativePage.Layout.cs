@@ -36,13 +36,14 @@ namespace OC2ModSettings
         }
         private void Reload(List<ModConfig> snapshot)
         {
+            if (pinMenu != null) pinMenu.Close();
             StopContentBuild();
             NativeOverlay.ChoiceState choice = Overlay.RememberChoice();
             bool firstBuild = !contentBuilt;
             contentBuilt = false;
             Remember(); CancelEdits(false);
             mods = snapshot;
-            mods.Sort(CompareMods); pinRevision = pinned.Revision; hoveredPin = null;
+            mods.Sort(CompareMods); pinRevision = pinned.Revision;
             RefreshShortcutConflicts(mods);
             revision = Catalog.Revision;
             RefreshLanguage();
@@ -104,7 +105,7 @@ namespace OC2ModSettings
             title.verticalOverflow = VerticalWrapMode.Truncate;
 
             const float gap = 10;
-            float rightInset = pin.Button == null ? gap : gap - ((RectTransform)pin.Button.transform).offsetMin.x;
+            float rightInset = gap;
             if (mod.Version != null)
             {
                 const int fontSize = 18;
@@ -294,7 +295,7 @@ namespace OC2ModSettings
         {
             for (int i = 0; i < tabs.Count; i++)
             {
-                tabs[i].GetComponent<ModPin>().Title.SetNonLocalizedText((mods[i] == active ? "● " : "") + Catalog.GetDisplayName(mods[i]));
+                tabs[i].GetComponent<ModPin>().Title.SetNonLocalizedText(Catalog.GetDisplayName(mods[i]));
             }
         }
         private void CollectRightControls()
@@ -313,12 +314,7 @@ namespace OC2ModSettings
                 Navigation n = new Navigation { mode = Navigation.Mode.Explicit };
                 n.selectOnUp = i > 0 ? tabs[i - 1] : shortcutButton; n.selectOnDown = i + 1 < tabs.Count ? tabs[i + 1] : shortcutButton;
                 ModPin pin = tabs[i].GetComponent<ModPin>();
-                n.selectOnRight = pin.Button == null ? remembered : pin.Button; tabs[i].navigation = n;
-                if (pin.Button == null) continue;
-                Navigation pinNav = n; pinNav.selectOnLeft = tabs[i]; pinNav.selectOnRight = remembered;
-                pinNav.selectOnUp = i > 0 ? (Selectable)tabs[i - 1].GetComponent<ModPin>().Button ?? tabs[i - 1] : shortcutButton;
-                pinNav.selectOnDown = i + 1 < tabs.Count ? (Selectable)tabs[i + 1].GetComponent<ModPin>().Button ?? tabs[i + 1] : shortcutButton;
-                pin.Button.navigation = pinNav;
+                n.selectOnRight = remembered; tabs[i].navigation = n;
             }
             WireShortcut(remembered);
             for (int i = 0; i < rightControls.Count; i++)

@@ -105,9 +105,8 @@ public sealed partial class ModSettingsUnityTests
         Submit(tab, page); yield return null; yield return null; yield return null;
         page.Domain.SetSelectedGameObject(tab.gameObject); yield return null; yield return null;
         Move(tab, page, MoveDirection.Right, Vector2.right); yield return null; yield return null;
-        Check(page.Domain.currentSelectedGameObject == tab.GetComponent<ModPin>().Button.gameObject, "native right enters the row pin without activating another MOD");
-        Move(tab.GetComponent<ModPin>().Button, page, MoveDirection.Right, Vector2.right); yield return null; yield return null;
-        Check(page.Domain.currentSelectedGameObject != null && page.Domain.currentSelectedGameObject.transform.IsChildOf(page.Right.Content), "native OnMove crosses from tab into settings");
+        Check(page.Domain.currentSelectedGameObject != null && page.Domain.currentSelectedGameObject.transform.IsChildOf(page.Right.Content),
+            "native right from a MOD row enters the remembered setting directly");
         // The remembered child may be inside a compound row; its first control owns the cross-column edge.
         NativeTextInput firstAxis = page.Right.Content.Find("Setting_Types_vector3").GetComponentsInChildren<NativeTextInput>()[0];
         page.Domain.SetSelectedGameObject(firstAxis.gameObject); yield return null; yield return null;

@@ -144,7 +144,7 @@ public sealed partial class ModSettingsUnityTests
         Submit(entrance, page); yield return null; yield return null; yield return null;
         Check(Mathf.Abs(page.Right.Content.anchoredPosition.y - scroll) < 1, "unchanged reopen preserves remembered settings scroll");
         T17Button activeTab = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>();
-        Check(activeTab.GetComponent<ModPin>().Button.navigation.selectOnRight.GetInstanceID() == rememberedId,
+        Check(activeTab.navigation.selectOnRight.GetInstanceID() == rememberedId,
             "unchanged reopen navigates back to remembered compound child");
         page.Hide(true, false);
         fixture.Remove(new ConfigDefinition("Opening", "AddedWhileHidden"));

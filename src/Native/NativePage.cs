@@ -137,6 +137,7 @@ namespace OC2ModSettings
             if (Time.frameCount <= cancelHandledFrame + 1) return;
             cancelHandledFrame = Time.frameCount;
             if (Overlay.IsOpen) { Overlay.Close(); return; }
+            if (pinMenu != null) { pinMenu.Close(); return; }
             if (EndShortcutCapture()) return;
             if (search != null && search.HasPending) { search.Cancel(); return; }
             foreach (EditorRow editor in editors) if (editor.CancelPending()) return;
@@ -172,7 +173,7 @@ namespace OC2ModSettings
         {
             if (!ownedState) return; ownedState = false;
             StopContentBuild();
-            hoveredPin = null;
+            if (pinMenu != null) pinMenu.Close();
             hoveredRow = null; hoveredControl = null; hoveredWarning = null;
             ClearFeedbackError();
             if (litRow != null) litRow.Paint(false);
@@ -188,6 +189,21 @@ namespace OC2ModSettings
             bool keyboardCancel = Input.GetKeyUp(KeyCode.Escape);
             bool mappedCancel = cancelButton != null && cancelButton.JustReleased();
             if (ownedState && !Domain.IsDisabled() && (keyboardCancel || mappedCancel)) Cancel();
+            if (ownedState && !Overlay.IsOpen && pinMenu == null && (Input.GetKeyDown(KeyCode.Menu)
+                || (Input.GetKeyDown(KeyCode.F10) && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)))))
+            {
+                GameObject selected = Domain == null ? null : Domain.currentSelectedGameObject;
+                ModPin row = selected == null ? null : selected.GetComponent<ModPin>();
+                if (row != null && !PinnedMods.IsFixed(row.Guid))
+                {
+                    RectTransform rect = row.Owner.transform as RectTransform;
+                    Canvas canvas = row.GetComponentInParent<Canvas>();
+                    GraphicRaycaster raycaster = canvas == null ? null : canvas.GetComponent<GraphicRaycaster>();
+                    Camera camera = canvas == null || canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null
+                        : raycaster == null ? canvas.worldCamera : raycaster.eventCamera;
+                    OpenPinMenu(row.Guid, RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center)));
+                }
+            }
             if (!gameObject.activeInHierarchy || rebuilding || Time.realtimeSinceStartup < nextRefresh) return;
             nextRefresh = Time.realtimeSinceStartup + .2f;
             RefreshShortcutKey();
@@ -229,6 +245,7 @@ namespace OC2ModSettings
             foreach (NativeTextInput input in GetComponentsInChildren<NativeTextInput>(true))
                 if (input.Invalid) InputValidationChanged(input);
             Overlay.RefreshLanguage();
+            if (pinMenu != null) pinMenu.RefreshLanguage();
             return true;
         }
         private void MarkInputDirty() { inputDirty = true; }

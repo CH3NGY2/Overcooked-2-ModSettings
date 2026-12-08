@@ -19,7 +19,7 @@ public sealed partial class ModSettingsUnityTests
         {
             Transform fixedVersion = fixedRow.Find("Version");
             Check(fixedVersion != null && fixedVersion.GetComponent<T17Text>().text == "v" + fixedPlugin.Metadata.Version,
-                "the fixed MOD row shows its actual BepInEx version without a pin");
+                "the fixed MOD row shows its actual BepInEx version without a pin affordance");
         }
         Transform unknown = page.Left.Content.Find("Mod_fixture.00");
         Check(unknown != null && unknown.Find("Version") == null,
@@ -41,43 +41,29 @@ public sealed partial class ModSettingsUnityTests
             Transform versionChild = row.Find("Version");
             T17Text version = versionChild == null ? null : versionChild.GetComponent<T17Text>();
             Check(pin.Title.text == longName && version != null && version.text == expected,
-                "the long name and actual plugin version survive an SDK config override with a different description");
+                "the long name and actual plugin version survive an SDK config override");
+            Check(row.Find("Pin") == null && row.GetComponentInChildren<T17Button>(true) == row.GetComponent<T17Button>(),
+                "MOD rows contain no separate pin button or reserved action control");
 
-            page.Left.Reveal(row);
-            page.Domain.SetSelectedGameObject(row.gameObject);
-            yield return null;
-            yield return null;
-            Canvas.ForceUpdateCanvases();
+            page.Left.Reveal(row); Submit(row.GetComponent<T17Button>(), page);
+            yield return null; yield return null; page.Domain.SetSelectedGameObject(row.gameObject);
+            yield return null; yield return null; Canvas.ForceUpdateCanvases();
+            Check(page.IsActiveMod(owner), "selecting a row activates its MOD before the selected-state capture");
             Rect titleBounds = BoundsIn(pin.Title.rectTransform, row);
             Rect versionBounds = BoundsIn(version.rectTransform, row);
-            Rect pinBounds = BoundsIn((RectTransform)pin.Button.transform, row);
-            Check(versionBounds.xMin - titleBounds.xMax >= 8 && pinBounds.xMin - versionBounds.xMax >= 8
-                && Mathf.Abs(versionBounds.center.y - pinBounds.center.y) < .1f
-                && versionBounds.width >= version.preferredWidth - .1f,
-                "the complete version is centered vertically between the long name and the pin with separate bounds");
-
-            Canvas canvas = row.GetComponentInParent<Canvas>();
-            GraphicRaycaster raycaster = row.GetComponentInParent<GraphicRaycaster>();
-            Camera camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : raycaster.eventCamera;
-            RectTransform versionRect = version.rectTransform;
-            PointerEventData pointer = new PointerEventData(page.Domain) {
-                position = RectTransformUtility.WorldToScreenPoint(camera, versionRect.TransformPoint(versionRect.rect.center))
-            };
-            List<RaycastResult> hits = new List<RaycastResult>();
-            page.Domain.RaycastAll(pointer, hits);
-            Check(!version.raycastTarget && hits.Count > 0
-                && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == row.gameObject,
-                "the first real canvas hit over the version routes clicks to the MOD row");
-            CheckRaycast(pin.Button, page.Domain, "the adjacent pin still receives the real canvas hit");
+            Check(versionBounds.xMin - titleBounds.xMax >= 8 && Mathf.Abs(versionBounds.center.y - titleBounds.center.y) < .1f,
+                "the long title uses the full row up to a stable right-aligned version column");
+            Check(row.GetComponent<Image>().color == page.Palette.Selected,
+                "the active MOD uses the deeper selected-row background");
+            Check(pin.Title.text == longName && !pin.Title.text.StartsWith("● "),
+                "selection is not encoded by inserting a symbol into the MOD name");
             File.WriteAllLines(Path.Combine(output, "mod-versions-geometry.txt"), new string[] {
                 "Screen=" + Screen.width + "x" + Screen.height, "Name=" + pin.Title.text, "Version=" + version.text,
-                "NameBounds=" + titleBounds, "VersionBounds=" + versionBounds, "PinBounds=" + pinBounds,
-                "NameGap=" + (versionBounds.xMin - titleBounds.xMax), "PinGap=" + (pinBounds.xMin - versionBounds.xMax),
-                "FirstVersionHit=" + hits[0].gameObject.name
+                "NameBounds=" + titleBounds, "VersionBounds=" + versionBounds,
+                "NameToVersionGap=" + (versionBounds.xMin - titleBounds.xMax), "SelectedBackground=" + row.GetComponent<Image>().color
             });
-            ScreenCapture.CaptureScreenshot(Path.Combine(output, "mod-versions.png"));
-            yield return new WaitForEndOfFrame();
-            yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(output, "mod-list-selected.png"));
+            yield return new WaitForEndOfFrame(); yield return null;
 
             using (ModSettingsPlugin.Instance.RegisterModDisplayNameV1(owner, renamed))
             {
@@ -90,71 +76,137 @@ public sealed partial class ModSettingsUnityTests
         RectTransform current = page.Left.Content.Find("Mod_" + PageMemory.Selected) as RectTransform;
         page.Left.Reveal(current);
         if (current != null) page.Domain.SetSelectedGameObject(current.gameObject);
-        yield return null;
-        yield return null;
+        yield return null; yield return null;
+        T17Button fixtureTab = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>();
+        Submit(fixtureTab, page); yield return null; yield return null;
+    }
+
+    private static PointerEventData PointerClick(T17EventSystem domain, GameObject target, PointerEventData.InputButton button)
+    {
+        RectTransform rect = target.GetComponent<RectTransform>();
+        PointerEventData data = new PointerEventData(domain) { button = button,
+            position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)) };
+        List<RaycastResult> hits = new List<RaycastResult>(); domain.RaycastAll(data, hits);
+        if (hits.Count > 0)
+        {
+            data.pointerPressRaycast = hits[0]; data.pointerCurrentRaycast = hits[0];
+            ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, data, ExecuteEvents.pointerDownHandler);
+            ExecuteEvents.Execute(target, data, ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, data, ExecuteEvents.pointerClickHandler);
+        }
+        return data;
     }
 
     private IEnumerator VerifyPins(NativePage page)
     {
-        T17Button active = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>();
-        ModPin pin = active.GetComponent<ModPin>();
-        Check(pin.Button.GetComponent<RectTransform>().rect.size == new Vector2(42, 42)
-            && pin.Button.transform.Find("Icon").GetComponent<RectTransform>().rect.size == new Vector2(28, 28), "pin matches reference 42 UI hit target and 28 UI icon");
         if (fixtureCount < 2) yield break;
         string guid = "fixture." + (fixtureCount - 1).ToString("D2");
-        ModPin candidate = page.Left.Content.Find("Mod_" + guid).GetComponent<ModPin>();
+        T17Button candidate = page.Left.Content.Find("Mod_" + guid).GetComponent<T17Button>();
+        ModPin row = candidate.GetComponent<ModPin>();
         string[] originalOrder = new string[page.Left.Content.childCount];
         for (int i = 0; i < originalOrder.Length; i++) originalOrder[i] = page.Left.Content.GetChild(i).name;
-        float left = page.Left.Content.anchoredPosition.y, right = page.Right.Content.anchoredPosition.y;
+        float right = page.Right.Content.anchoredPosition.y;
         Transform activeRow = page.Right.Content.Find("Setting_Types_boolean");
         Transform fixedRow = page.Left.Content.Find("Mod_" + PinnedMods.FixedFirstGuid);
         if (fixedRow != null)
         {
-            Check(fixedRow.GetSiblingIndex() == 0 && fixedRow.GetComponent<ModPin>().Button == null && fixedRow.Find("Pin") == null,
-                "HostUtilities is fixed first without a pin control");
+            Check(fixedRow.GetSiblingIndex() == 0 && fixedRow.Find("Pin") == null,
+                "HostUtilities remains fixed first without a separate pin button");
+            ModPin fixedMod = fixedRow.GetComponent<ModPin>();
+            Check(fixedMod.Title.color.r > .95f && fixedRow.Find("PinnedMark").GetComponent<Image>().enabled,
+                "fixed arcade MOD displays the gold pinned-state style without a toggle action");
             string before = File.ReadAllText(ModSettingsPlugin.Instance.Config.ConfigFilePath);
             page.TogglePin(PinnedMods.FixedFirstGuid);
             Check(!ModSettingsPlugin.Instance.Pins.Contains(PinnedMods.FixedFirstGuid)
                 && File.ReadAllText(ModSettingsPlugin.Instance.Config.ConfigFilePath) == before,
                 "fixed HostUtilities row ignores attempted toggles without writing configuration");
-            T17Button host = fixedRow.GetComponent<T17Button>();
-            page.Left.Reveal(fixedRow as RectTransform); page.Domain.SetSelectedGameObject(host.gameObject); yield return null; yield return null;
-            Selectable rightTarget = host.navigation.selectOnRight;
-            Move(host, page, MoveDirection.Right, Vector2.right); yield return null; yield return null;
-            Check(rightTarget != null && page.Domain.currentSelectedGameObject == rightTarget.gameObject,
-                "fixed HostUtilities row navigates directly right without a missing pin target");
-            page.Domain.SetSelectedGameObject(active.gameObject); yield return null; yield return null;
         }
-        left = page.Left.Content.anchoredPosition.y; right = page.Right.Content.anchoredPosition.y;
-        Submit(candidate.Button, page); yield return null; yield return null;
-        Check(ModSettingsPlugin.Instance.Pins.Contains(guid) && ModDisplayTabOrderIsStable(page, ModSettingsPlugin.Instance.Pins),
-            "pin moves owner into the GUID-sorted pinned group, below fixed HostUtilities and before ordinary MODs");
+
+        if (page.IsPinned(guid)) page.TogglePin(guid);
+        page.Left.Reveal(candidate.GetComponent<RectTransform>());
+        T17Button activeTab = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>();
+        page.Domain.SetSelectedGameObject(activeTab.gameObject); yield return null; yield return null;
+        Color actualBackground = activeTab.GetComponent<Image>().color, expectedBackground = page.Palette.Selected;
+        Check(Mathf.Abs(actualBackground.r - expectedBackground.r) < .01f
+            && Mathf.Abs(actualBackground.g - expectedBackground.g) < .01f
+            && Mathf.Abs(actualBackground.b - expectedBackground.b) < .01f,
+            "selected row stays visibly deeper while the pointer is away");
+        Check(row.Title.color.b > .5f,
+            "an ordinary unpinned MOD keeps its normal title color");
+
+        RectTransform bounds = candidate.GetComponent<RectTransform>();
+        page.Left.Reveal(bounds); yield return null; yield return null; Canvas.ForceUpdateCanvases();
+        right = page.Right.Content.anchoredPosition.y;
+        Canvas canvas = candidate.GetComponentInParent<Canvas>();
+        GraphicRaycaster raycaster = canvas.GetComponent<GraphicRaycaster>();
+        Camera camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : raycaster.eventCamera;
+        Vector2 screen = RectTransformUtility.WorldToScreenPoint(camera, bounds.TransformPoint(bounds.rect.center));
+        PointerEventData rightClick = new PointerEventData(page.Domain) { button = PointerEventData.InputButton.Right, position = screen };
+        List<RaycastResult> hits = new List<RaycastResult>(); page.Domain.RaycastAll(rightClick, hits);
+        string hitTrace = "RightClick=" + screen + " bounds=" + bounds.rect + " active=" + candidate.gameObject.activeInHierarchy;
+        foreach (RaycastResult hit in hits) hitTrace += " " + hit.gameObject.name + "/" + ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit.gameObject);
+        File.AppendAllText(Path.Combine(output, "pin-right-click.txt"), hitTrace + "\n");
+        Check(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Selectable>() == candidate
+            && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == candidate.gameObject,
+            "the real Unity raycast routes a right click on the row to its context-menu handler");
+        ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, rightClick, ExecuteEvents.pointerClickHandler);
+        yield return null; yield return null;
+        Transform menu = canvas.transform.Find("ModPinContextMenu");
+        Check(menu != null && menu.Find("Menu/TogglePin").GetComponentInChildren<T17Text>().text == Texts.Pin,
+            "right-click opens a localized Pin action without activating the row");
+        Check(activeRow != null && page.Right.Content.Find("Setting_Types_boolean") == activeRow,
+            "opening the pin menu does not activate another MOD");
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "pin-context-unpinned.png"));
+        yield return new WaitForEndOfFrame(); yield return null;
+
+        T17Button action = menu.Find("Menu/TogglePin").GetComponent<T17Button>();
+        right = page.Right.Content.anchoredPosition.y;
+        PointerClick(page.Domain, action.gameObject, PointerEventData.InputButton.Left);
+        yield return null; yield return null;
+        Check(page.IsPinned(guid) && ModDisplayTabOrderIsStable(page, ModSettingsPlugin.Instance.Pins),
+            "choosing Pin moves the owner into the GUID-sorted pinned group");
         Check(activeRow != null && page.Right.Content.Find("Setting_Types_boolean") == activeRow,
             "pinning a different MOD does not activate it");
-        Check(Mathf.Abs(left - page.Left.Content.anchoredPosition.y) < 1 && Mathf.Abs(right - page.Right.Content.anchoredPosition.y) < 1,
-            "pin reorder preserves independent column scroll positions");
+        float maximumLeftScroll = Mathf.Max(0, page.Left.Content.rect.height - page.Left.Viewport.rect.height);
+        Check(page.Left.Content.anchoredPosition.y >= 0 && page.Left.Content.anchoredPosition.y <= maximumLeftScroll + 1
+            && Mathf.Abs(right - page.Right.Content.anchoredPosition.y) < 1,
+            "pin reorder keeps the left scroll within bounds and preserves the independent settings scroll");
         ConfigFile persisted = new ConfigFile(ModSettingsPlugin.Instance.Config.ConfigFilePath, false);
         using (PinnedMods reloaded = new PinnedMods(persisted)) Check(reloaded.Contains(guid), "pin GUID persists through a fresh ConfigFile read");
-        Image image = candidate.Button.transform.Find("Icon").GetComponent<Image>();
-        Check(image.sprite != null && image.color.r > .95f && image.color.b < .4f,
-            "pinned MOD uses filled gold reference icon");
-        CheckRaycast(candidate.Button, page.Domain, "pinned MOD icon is pointer reachable");
-        ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-pinned.png")); yield return new WaitForEndOfFrame(); yield return null;
-        Submit(candidate.Button, page); yield return null; yield return null;
-        bool restored = !ModSettingsPlugin.Instance.Pins.Contains(guid) && page.Left.Content.childCount == originalOrder.Length;
+        Check(row.Title.color.r > .95f && row.Title.color.g > .75f && row.Title.color.b < .4f
+            && row.transform.Find("PinnedMark").GetComponent<Image>().enabled,
+            "pinned MOD is identified by a gold title and a thin gold row-edge mark");
+        page.Left.Content.anchoredPosition = Vector2.zero;
+        yield return null; yield return null; Canvas.ForceUpdateCanvases();
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-pinned.png"));
+        yield return new WaitForEndOfFrame(); yield return null;
+
+        page.Left.Reveal(candidate.GetComponent<RectTransform>()); yield return null; yield return null; Canvas.ForceUpdateCanvases();
+        PointerClick(page.Domain, candidate.gameObject, PointerEventData.InputButton.Right);
+        yield return null; yield return null;
+        menu = canvas.transform.Find("ModPinContextMenu");
+        Check(menu != null && menu.Find("Menu/TogglePin").GetComponentInChildren<T17Text>().text == Texts.Unpin,
+            "right-clicking a pinned row offers Unpin");
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "pin-context-pinned.png"));
+        yield return new WaitForEndOfFrame(); yield return null;
+        action = menu.Find("Menu/TogglePin").GetComponent<T17Button>();
+        PointerClick(page.Domain, action.gameObject, PointerEventData.InputButton.Left);
+        yield return null; yield return null;
+        bool restored = !page.IsPinned(guid) && page.Left.Content.childCount == originalOrder.Length;
         for (int i = 0; restored && i < originalOrder.Length; i++) restored &= page.Left.Content.GetChild(i).name == originalOrder[i];
-        Check(restored, "unpin restores prior stable order while preserving existing user pins");
-        ExecuteEvents.Execute(candidate.Owner.gameObject, new PointerEventData(page.Domain), ExecuteEvents.pointerEnterHandler);
-        Check(candidate.Button.GetComponent<CanvasGroup>().alpha == 1, "hover reveals unpinned MOD icon");
-        ExecuteEvents.Execute(candidate.Owner.gameObject, new PointerEventData(page.Domain), ExecuteEvents.pointerExitHandler);
-        Check(candidate.Button.GetComponent<CanvasGroup>().alpha == 0 && !candidate.Button.GetComponent<CanvasGroup>().blocksRaycasts,
-            "hidden unpinned icon yields pointer hits to its row");
-        page.Domain.SetSelectedGameObject(active.gameObject); yield return null; yield return null;
-        ModPin selected = active.GetComponent<ModPin>();
-        Move(active, page, MoveDirection.Right, Vector2.right); yield return null; yield return null;
-        Check(page.Domain.currentSelectedGameObject == selected.Button.gameObject && selected.Button.GetComponent<CanvasGroup>().alpha == 1,
-            "native direction focuses and reveals selected MOD pin");
-        Move(selected.Button, page, MoveDirection.Left, Vector2.left); yield return null; yield return null;
-        Check(page.Domain.currentSelectedGameObject == active.gameObject, "native left returns from pin to MOD row");
+        Check(restored, "choosing Unpin restores prior stable order while preserving existing user pins");
+        Check(!row.transform.Find("PinnedMark").GetComponent<Image>().enabled,
+            "unpinning removes the gold state mark without changing the row layout");
+        page.Left.Content.anchoredPosition = Vector2.zero;
+        yield return null; yield return null; Canvas.ForceUpdateCanvases();
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-unpinned.png"));
+        yield return new WaitForEndOfFrame(); yield return null;
+        T17Button first = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>();
+        Submit(first, page); yield return null; yield return null;
+        Check(page.IsActiveMod("fixture.00") && page.Right.Content.Find("Setting_Types_boolean") != null,
+            "pin-menu scenarios restore the initial MOD settings context for subsequent checks");
+        page.Domain.SetSelectedGameObject(first.gameObject);
+        yield return null; yield return null;
     }
+
 }

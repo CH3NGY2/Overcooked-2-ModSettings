@@ -56,6 +56,23 @@ namespace OC2ModSettings
             titleLabel.resizeTextForBestFit = true; titleLabel.resizeTextMinSize = 14; titleLabel.resizeTextMaxSize = 25;
             shield.SetAsLastSibling(); return body;
         }
+        private RectTransform BeginChoices(string title, GameObject invoker)
+        {
+            RectTransform body = Begin(title);
+            RectTransform viewport = page.Right.Viewport;
+            Vector3[] viewportCorners = new Vector3[4]; viewport.GetWorldCorners(viewportCorners);
+            Vector3[] invokerCorners = new Vector3[4]; invoker.GetComponent<RectTransform>().GetWorldCorners(invokerCorners);
+            RectTransform shield = (RectTransform)panel.transform;
+            Vector2 min = shield.InverseTransformPoint(new Vector3(invokerCorners[0].x, viewportCorners[0].y, viewportCorners[0].z));
+            Vector2 max = shield.InverseTransformPoint(new Vector3(viewportCorners[2].x, viewportCorners[2].y, viewportCorners[2].z));
+            Rect canvasRect = shield.rect;
+            body.anchorMin = new Vector2(Mathf.InverseLerp(canvasRect.xMin, canvasRect.xMax, min.x), Mathf.InverseLerp(canvasRect.yMin, canvasRect.yMax, min.y));
+            body.anchorMax = new Vector2(Mathf.InverseLerp(canvasRect.xMin, canvasRect.xMax, max.x), Mathf.InverseLerp(canvasRect.yMin, canvasRect.yMax, max.y));
+            body.offsetMin = body.offsetMax = Vector2.zero;
+            body.GetComponent<Image>().color = new Color(.9f, .93f, .94f, 1);
+            panel.GetComponent<Image>().color = Color.clear;
+            return body;
+        }
         private void BindChoices()
         {
             for (int i = 0; i < buttons.Count; i++)

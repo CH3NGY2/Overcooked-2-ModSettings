@@ -316,7 +316,11 @@ namespace OC2ModSettings
                 T17Text label = tab.GetComponentInChildren<T17Text>();
                 label.fontSize = 23;
                 float tabWidth = Mathf.Clamp(Mathf.Ceil(label.preferredWidth) + 32, 120, Mathf.Max(150, width * .55f));
-                NativeUi.Box(tab.GetComponent<RectTransform>(), x, 2, tabWidth - 6, 42); x += tabWidth;
+                RectTransform tabRect = tab.GetComponent<RectTransform>();
+                NativeUi.Box(tabRect, x, 2, tabWidth - 6, 42); x += tabWidth;
+                CategoryTabHighlight highlight = tab.GetComponent<CategoryTabHighlight>();
+                if (highlight == null) highlight = tab.gameObject.AddComponent<CategoryTabHighlight>();
+                highlight.Initialize(Palette.Selected);
                 tab.SetEventSystem(Domain);
             }
             strip.sizeDelta = new Vector2(x, 42);
@@ -326,8 +330,8 @@ namespace OC2ModSettings
             for (int i = 0; i < groups.Count; i++)
             {
                 bool current = (groups[i].Metadata.Category ?? string.Empty) == selected;
-                foreach (T17Text text in categoryButtons[i].GetComponentsInChildren<T17Text>(true))
-                    text.color = current ? new Color(1f, .82f, .35f) : Color.white;
+                categoryButtons[i].GetComponent<CategoryTabHighlight>().SetSelected(current);
+                foreach (T17Text text in categoryButtons[i].GetComponentsInChildren<T17Text>(true)) text.color = Color.white;
             }
             scroll.Center(categoryButtons[groups.FindIndex(delegate(SettingRow row) { return (row.Metadata.Category ?? string.Empty) == selected; })].GetComponent<RectTransform>());
         }

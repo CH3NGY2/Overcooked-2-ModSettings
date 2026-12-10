@@ -64,6 +64,13 @@ public sealed partial class ModSettingsUnityTests
             "clicking a group tab switches the displayed settings");
         Check(otherGroup != null && otherGroup.isActiveAndEnabled && strip == groupTabs.Find("Viewport/Strip"),
             "native submit keeps the original group button and strip alive through the click callback");
+        CategoryTabHighlight selectedTab = otherGroup.GetComponent<CategoryTabHighlight>();
+        Check(selectedTab != null && selectedTab.transform.Find("ActiveFill") != null
+            && selectedTab.transform.Find("ActiveMarker") != null
+            && selectedTab.transform.Find("ActiveMarker").GetComponent<UnityEngine.UI.Image>().color.a > 0
+            && groupTabs.parent.Find("ActiveTabExtension") == null
+            && selectedTab.transform.GetComponentInChildren<T17Text>().color == Color.white,
+            "the active category tab matches the list selection fill and text colors without an extension gradient");
         groupTabs = body.Find("ModSettingsContent/CategoryTabs");
         T17Button typesGroup = groupTabs.Find("Viewport/Strip/Group_Types").GetComponent<T17Button>();
         ExecuteEvents.Execute(typesGroup.gameObject, new BaseEventData(page.Domain), ExecuteEvents.submitHandler);

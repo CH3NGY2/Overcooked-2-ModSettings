@@ -140,7 +140,7 @@ namespace OC2ModSettings
                 descriptionPopup = NativeUi.Rect(viewport.parent, "SettingDescription", Vector2.zero, Vector2.one);
                 NativeUi.Backer(descriptionPopup, new Color(.08f, .14f, .20f, .96f)).raycastTarget = false;
                 descriptionText = NativeUi.Text(BodyTextTemplate, descriptionPopup, "Label", "", 20);
-                descriptionText.alignment = TextAnchor.UpperLeft;
+                descriptionText.alignment = TextAnchor.MiddleLeft;
                 descriptionText.color = Color.white;
             }
             Rect bounds = viewport.rect;
@@ -155,13 +155,21 @@ namespace OC2ModSettings
                 width = Mathf.Min(preferredWidth, right - bounds.xMin);
                 left = right - width;
             }
+            float height = Mathf.Ceil(descriptionText.preferredHeight) + 12;
+            float below = point.y - gap - bounds.yMin;
+            float above = bounds.yMax - point.y - gap;
             float top = point.y - gap;
-            float bottom = bounds.yMin;
-            if (top - bottom < 32) { top = bounds.yMax; bottom = point.y + gap; }
-            NativeUi.Box(descriptionPopup, left - bounds.xMin, bounds.yMax - top, width, top - bottom);
-            float height = Mathf.Min(top - bottom, Mathf.Ceil(descriptionText.preferredHeight) + 10);
+            float available = below;
+            bool movedAbove = height > below && above > 0;
+            if (movedAbove)
+            {
+                available = above;
+                top = point.y + gap + height;
+            }
+            height = Mathf.Min(height, available);
             descriptionPopup.sizeDelta = new Vector2(width, height);
-            if (bottom > bounds.yMin) descriptionPopup.anchoredPosition = new Vector2(left - bounds.xMin, bottom + height - bounds.yMax);
+            float y = movedAbove ? bounds.yMax - point.y - gap - height : bounds.yMax - top;
+            NativeUi.Box(descriptionPopup, left - bounds.xMin, y, width, height);
             descriptionPopup.gameObject.SetActive(true);
         }
 

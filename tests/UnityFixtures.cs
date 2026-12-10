@@ -27,6 +27,7 @@ public sealed partial class ModSettingsUnityTests
                 config.Bind("Types", "float", .25f, "Float"); config.Bind("Types", "double", .125, "Double");
                 config.Bind("Types", "decimal", decimal.MaxValue, "Exact decimal");
                 config.Bind("Types", "range", .3f, new ConfigDescription("Preview before release. Drag the slider to preview the new value while keeping the current saved value. Release the slider to apply the preview and save the new setting.", new AcceptableValueRange<float>(0, 1), new object[0]));
+                config.Bind("Types", "zzLastDescription", true, new ConfigDescription("This final setting has a description tall enough to require placement above the pointer when the remaining space below is too small."));
                 config.Bind("Types", "choice", "A", new ConfigDescription("Candidates", new AcceptableValueList<string>("A", "B", "C"), new object[0]));
                 config.Bind("Types", "enum", KeyCode.Space, "Key capture");
                 config.Bind("Types", "ordinaryEnum", SampleChoice.First, "Ordinary enum");

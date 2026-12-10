@@ -18,7 +18,7 @@ namespace OC2ModSettings
         private ScrollColumn choiceColumn;
         private void CreateChoices(RectTransform root)
         {
-            choiceColumn = new ScrollColumn(root, "Choices", new Vector2(.04f, .08f), new Vector2(.96f, .86f));
+            choiceColumn = new ScrollColumn(root, "Choices", Vector2.zero, new Vector2(1, .86f));
             choiceColumn.AddScrollbar(page.ScrollbarTemplate, page.Palette.Normal); choiceColumn.Bar.SetEventSystem(page.Domain);
         }
         private void PopulateChoices(string[] names, Action<int> selected)
@@ -39,7 +39,7 @@ namespace OC2ModSettings
         internal void Choose(SettingRow row, GameObject invoker, Action<object> selected)
         {
             ChoiceItems items = ChoiceItems.Read(row); if (items == null) return;
-            RectTransform root = Begin(items.Title);
+            RectTransform root = BeginChoices(items.Title, invoker);
             previous = invoker;
             choiceRow = row; choiceSelected = selected; CreateChoices(root); ApplyChoices(items);
             // Key lists have always opened at the current key. Other dropdowns keep their first item focus.

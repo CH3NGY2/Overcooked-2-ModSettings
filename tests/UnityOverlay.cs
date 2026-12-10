@@ -95,6 +95,10 @@ public sealed partial class ModSettingsUnityTests
             && Mathf.Abs(descriptionBounds.width - (Mathf.Ceil(description.GetComponentInChildren<T17Text>().preferredWidth) + 16)) < 1
             && descriptionBounds.yMin >= page.Right.Viewport.rect.yMin - 1,
             "description starts below-right of the pointer and stays inside the settings viewport");
+        T17Text descriptionLabel = description.GetComponentInChildren<T17Text>();
+        Check(descriptionLabel.alignment == TextAnchor.MiddleLeft
+            && Mathf.Abs(descriptionLabel.rectTransform.rect.center.y) < 1,
+            "hover description text is vertically centered like native arcade input labels");
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-hover-description.png")); yield return new WaitForEndOfFrame(); yield return null;
         RectTransform range = (RectTransform)page.Right.Content.Find("Setting_Types_range");
         page.Right.Reveal(range); Canvas.ForceUpdateCanvases();
@@ -106,6 +110,20 @@ public sealed partial class ModSettingsUnityTests
             && wrappedLabel.preferredWidth > wrappedLabel.rectTransform.rect.width && wrapped.height > descriptionBounds.height,
             "a long description wraps at the right edge without intercepting the pointer");
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-hover-description-wrapped.png")); yield return new WaitForEndOfFrame(); yield return null;
+        RectTransform lastRow = (RectTransform)page.Right.Content.Find("Setting_Types_zzLastDescription");
+        page.Right.Reveal(lastRow); Canvas.ForceUpdateCanvases();
+        PointerEventData lastHover = HoverSettings(page, lastRow, new Vector2(.1f, .5f));
+        Rect lastBounds = BoundsIn(description, page.Right.Viewport);
+        Vector2 lastPointer;
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(page.Right.Viewport, lastHover.position, lastHover.enterEventCamera, out lastPointer);
+        T17Text lastText = description.GetComponentInChildren<T17Text>();
+        File.AppendAllText(Path.Combine(output, "last-description-geometry.txt"), "row=" + BoundsIn(lastRow, page.Right.Viewport) + " pointer=" + lastPointer + " popup=" + lastBounds + " preferred=" + lastText.preferredHeight + "\n");
+        File.AppendAllText(Path.Combine(output, "last-description-geometry.txt"), "label=" + BoundsIn(lastText.rectTransform, page.Right.Viewport) + " textRect=" + lastText.rectTransform.rect + " preferredAfter=" + lastText.preferredHeight + "\n");
+        Check(description.gameObject.activeSelf && lastBounds.yMin >= page.Right.Viewport.rect.yMin - 1
+            && lastBounds.yMax <= page.Right.Viewport.rect.yMax + 1 && lastBounds.yMin > lastPointer.y
+            && Mathf.Abs(lastBounds.height - lastText.rectTransform.rect.height - 4) < 1
+            && Mathf.Abs(lastText.rectTransform.rect.height - (Mathf.Ceil(lastText.preferredHeight) + 130)) < 2,
+            "description on the final setting moves above the pointer to show all text when below space is insufficient");
         page.KeyboardFeedback();
         Check(!description.gameObject.activeSelf && Caption(page.transform.Find("SettingsBody/Explanation")) != "Boolean",
             "leaving a row hides description without returning it to the footer");
@@ -113,6 +131,18 @@ public sealed partial class ModSettingsUnityTests
         Submit(page.Right.Content.Find("Setting_Types_choice/Dropdown"), page); yield return null; yield return null;
         Transform root = page.Overlay.Root;
         RectTransform dialog = root.Find("Dialog") as RectTransform;
+        RectTransform invoker = page.Right.Content.Find("Setting_Types_choice/Dropdown") as RectTransform;
+        Rect dialogBounds = BoundsIn(dialog, page.Right.Viewport);
+        Rect invokerBounds = BoundsIn(invoker, page.Right.Viewport);
+        Rect viewportBounds = page.Right.Viewport.rect;
+        ScrollRect choicesScroll = root.Find("Dialog/Choices").GetComponent<ScrollRect>();
+        File.AppendAllText(Path.Combine(output, "choice-geometry.txt"), "dialog=" + dialogBounds + " invoker=" + invokerBounds + " viewport=" + viewportBounds + " scroll=" + choicesScroll.vertical + "/" + choicesScroll.horizontal + "\n");
+        Check(Mathf.Abs(dialogBounds.xMin - invokerBounds.xMin) < 1
+            && Mathf.Abs(dialogBounds.xMax - viewportBounds.xMax) < 1
+            && Mathf.Abs(dialogBounds.yMin - viewportBounds.yMin) < 1
+            && Mathf.Abs(dialogBounds.yMax - viewportBounds.yMax) < 1
+            && choicesScroll.vertical && !choicesScroll.horizontal,
+            "choice overlay uses the hovered control's left edge, reaches the settings viewport bounds and scrolls vertically");
         Canvas canvas = root.GetComponentInParent<Canvas>();
         GraphicRaycaster raycaster = root.GetComponentInParent<GraphicRaycaster>();
         Camera camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : raycaster.eventCamera;

@@ -58,10 +58,20 @@ public sealed partial class ModSettingsUnityTests
         CheckRaycast(close, page.Domain, "header close button has a real reachable hit target");
         NativeTextInput search = page.transform.Find("SettingsBody/Search").GetComponent<NativeTextInput>();
         T17Button clear = page.transform.Find("SettingsBody/ClearSearch").GetComponent<T17Button>();
+        T17Button gear = page.transform.Find("SettingsBody/SettingsActions").GetComponent<T17Button>();
+        CheckRaycast(clear, page.Domain, "clear icon button has a real reachable hit target");
+        CheckRaycast(gear, page.Domain, "gear icon button has a real reachable hit target");
         Check(search.navigation.selectOnRight == clear && clear.navigation.selectOnLeft == search
-            && clear.navigation.selectOnRight == close && close.navigation.selectOnLeft == clear,
-            "native horizontal navigation connects search, clear and close in order");
+            && clear.navigation.selectOnRight == gear && gear.navigation.selectOnLeft == clear
+            && gear.navigation.selectOnRight == close && close.navigation.selectOnLeft == gear,
+            "native horizontal navigation connects search, clear, gear and close in order");
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "header-close.png")); yield return new WaitForEndOfFrame(); yield return null;
+        PointerClick(page.Domain, gear.gameObject, PointerEventData.InputButton.Left); yield return null;
+        SettingsActionMenu actions = page.transform.root.GetComponentInChildren<SettingsActionMenu>();
+        Check(actions != null && actions.GetComponentsInChildren<T17Button>().Length == 3, "gear opens three actions through the native pointer path");
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-gear-menu.png")); yield return new WaitForEndOfFrame(); yield return null;
+        page.Cancel(); yield return null;
+        Check((actions == null || !actions.gameObject.activeSelf) && page.gameObject.activeSelf, "cancel closes the gear menu while leaving settings open");
         Submit(close, page); yield return null;
         Check(Shortcut.ActivePage == null, "header close button closes the same global page");
     }
@@ -69,6 +79,36 @@ public sealed partial class ModSettingsUnityTests
     {
         NativeTextInput search = page.transform.Find("SettingsBody/Search").GetComponent<NativeTextInput>();
         CheckRaycast(search, page.Domain, "top-right search receives real canvas raycasts");
+        RectTransform row = (RectTransform)page.Right.Content.Find("Setting_Types_boolean");
+        page.Right.Reveal(row); Canvas.ForceUpdateCanvases();
+        Vector2 hover = RectTransformUtility.WorldToScreenPoint(null, row.TransformPoint(new Vector2(row.rect.width * .25f, row.rect.center.y)));
+        ExecuteEvents.Execute(row.gameObject, new PointerEventData(page.Domain) { position = hover }, ExecuteEvents.pointerEnterHandler);
+        RectTransform description = (RectTransform)page.Right.Viewport.parent.Find("SettingDescription");
+        Check(description != null && description.gameObject.activeSelf && Caption(description) == "Boolean"
+            && description.GetComponentInChildren<T17Text>().font == page.BodyTextTemplate.font,
+            "hovering a setting shows its description using the native body font");
+        Vector2 localHover;
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(page.Right.Viewport, hover, null, out localHover);
+        Rect descriptionBounds = BoundsIn(description, page.Right.Viewport);
+        Check(descriptionBounds.xMin > localHover.x && descriptionBounds.yMax < localHover.y
+            && descriptionBounds.xMax <= page.Right.Viewport.rect.xMax
+            && Mathf.Abs(descriptionBounds.width - (Mathf.Ceil(description.GetComponentInChildren<T17Text>().preferredWidth) + 16)) < 1
+            && descriptionBounds.yMin >= page.Right.Viewport.rect.yMin - 1,
+            "description starts below-right of the pointer and stays inside the settings viewport");
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-hover-description.png")); yield return new WaitForEndOfFrame(); yield return null;
+        RectTransform range = (RectTransform)page.Right.Content.Find("Setting_Types_range");
+        page.Right.Reveal(range); Canvas.ForceUpdateCanvases();
+        PointerEventData wrappedHover = HoverSettings(page, range, new Vector2(.83f, .5f));
+        Rect wrapped = BoundsIn(description, page.Right.Viewport);
+        T17Text wrappedLabel = description.GetComponentInChildren<T17Text>();
+        Check(description.gameObject.activeSelf && wrappedHover.pointerCurrentRaycast.gameObject != null
+            && Mathf.Abs(wrapped.xMax - page.Right.Viewport.rect.xMax) < 1 && wrapped.yMin >= page.Right.Viewport.rect.yMin - 1
+            && wrappedLabel.preferredWidth > wrappedLabel.rectTransform.rect.width && wrapped.height > descriptionBounds.height,
+            "a long description wraps at the right edge without intercepting the pointer");
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-hover-description-wrapped.png")); yield return new WaitForEndOfFrame(); yield return null;
+        page.KeyboardFeedback();
+        Check(!description.gameObject.activeSelf && Caption(page.transform.Find("SettingsBody/Explanation")) != "Boolean",
+            "leaving a row hides description without returning it to the footer");
         object old = fixture["Types", "choice"].BoxedValue;
         Submit(page.Right.Content.Find("Setting_Types_choice/Dropdown"), page); yield return null; yield return null;
         Transform root = page.Overlay.Root;

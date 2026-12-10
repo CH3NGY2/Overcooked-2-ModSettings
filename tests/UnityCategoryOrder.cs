@@ -29,17 +29,22 @@ public sealed partial class ModSettingsUnityTests
             Submit(page.Left.Content.Find("Mod_fixture.categoryorder").GetComponent<T17Button>(), page);
             yield return new WaitForSecondsRealtime(.4f); yield return null;
             List<string> actual = new List<string>(); int lastSetting = -1, update = -1;
+            Transform strip = page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip");
+            for (int i = 0; i < strip.childCount; i++) actual.Add(strip.GetChild(i).GetComponentInChildren<T17Text>().text);
             for (int i = 0; i < page.Right.Content.childCount; i++)
             {
                 Transform child = page.Right.Content.GetChild(i);
-                if (child.name == "Category") actual.Add(child.GetComponentInChildren<T17Text>().text);
                 if (child.name == "Setting_04-Options_EnableScore") lastSetting = i;
                 if (child.name == "Setting_@Action_check-update") update = i;
                 File.AppendAllText(Path.Combine(output, "category-order.txt"), pass + " " + i + " " + child.name + "\n");
             }
             Check(actual.Count == 4 && actual[0] == captions[pass][0] && actual[1] == captions[pass][1]
-                && actual[2] == captions[pass][2] && actual[3] == captions[pass][3], "rendered category rank survives translated captions pass " + pass);
-            Check(lastSetting >= 0 && update == lastSetting + 1, "standalone update action immediately follows score option pass " + pass);
+                && actual[2] == captions[pass][2] && actual[3] == captions[pass][3], "category tab rank follows translated captions pass " + pass);
+            T17Button lastTab = strip.GetChild(3).GetComponent<T17Button>(); Submit(lastTab, page); yield return null; yield return null;
+            lastSetting = -1; update = -1;
+            for (int i = 0; i < page.Right.Content.childCount; i++)
+            { string name = page.Right.Content.GetChild(i).name; if (name == "Setting_04-Options_EnableScore") lastSetting = i; if (name == "Setting_@Action_check-update") update = i; }
+            Check(lastSetting >= 0 && update == lastSetting + 1, "group tab keeps its score option and update action together pass " + pass);
             Check(config.Keys.Count == 4 && entries[2].Definition.Section == "03-Name" && entries[2].Definition.Key == "PlayerName",
                 "display-only metadata preserves config section and key identity pass " + pass);
             ScreenCapture.CaptureScreenshot(Path.Combine(output, "category-order-" + pass + ".png")); yield return new WaitForEndOfFrame(); yield return null;

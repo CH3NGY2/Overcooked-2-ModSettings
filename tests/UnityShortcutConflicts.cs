@@ -129,10 +129,10 @@ public sealed partial class ModSettingsUnityTests
                     && SameColor(warningColor, MeasureShortcutWarning(footerWarning, footer.transform)), "all three badges share the same visible warning color");
                 PointerEventData ordinaryHover = HoverSettings(page, (RectTransform)keyList.transform, new Vector2(.5f, .5f));
                 Check(ordinaryHover.pointerCurrentRaycast.gameObject == keyList.gameObject && single.Value == shared
-                    && singleWarning.gameObject.activeSelf && help.text == singleHelp,
+                     && singleWarning.gameObject.activeSelf && HoverDescription(page) == singleHelp,
                     "ordinary key control hover keeps the original Description while the conflict remains");
                 PointerEventData rowHover = HoverSettings(page, singleRow, new Vector2(.12f, .5f));
-                Check(rowHover.pointerCurrentRaycast.gameObject == singleRow.gameObject && help.text == singleHelp,
+                 Check(rowHover.pointerCurrentRaycast.gameObject == singleRow.gameObject && HoverDescription(page) == singleHelp,
                     "hovering the conflicted row outside its badge also keeps the original Description");
                 PointerEventData hover = HoverSettings(page, singleWarning, new Vector2(.5f, .5f));
                 Transform hit = hover.pointerCurrentRaycast.gameObject.transform;
@@ -171,8 +171,8 @@ public sealed partial class ModSettingsUnityTests
                 yield return new WaitForSecondsRealtime(.35f); yield return null;
                 Check(singleRow == page.Right.Content.Find("Setting_Bindings_Single") && comboRow == page.Right.Content.Find("Setting_Bindings_Chord")
                     && page.Domain.currentSelectedGameObject == keyList.gameObject && !singleWarning.gameObject.activeSelf
-                    && comboWarning.gameObject.activeSelf && help.text == singleHelp,
-                    "external change refreshes warning and focused Description in place without replacing either row or stealing focus");
+                     && comboWarning.gameObject.activeSelf && HoverDescription(page) == "",
+                     "external change refreshes warnings without replacing either row or stealing focus");
 
                 Submit(singleRow.Find("Default"), page);
                 Check(single.Value == distinct && singleWarning.gameObject.activeSelf,
@@ -209,7 +209,7 @@ public sealed partial class ModSettingsUnityTests
                         && page.Domain.currentSelectedGameObject == toggle.gameObject && help.text == saveError && help.color.r > help.color.g,
                         "external shortcut changes update warnings without hiding an active non-shortcut save error");
                     FocusShortcutConflictControl(page, keyList); yield return null; yield return null;
-                    Check(help.text == singleHelp, "moving focus away from the failed toggle restores ordinary feedback");
+                     Check(help.text != saveError, "moving focus away from the failed toggle clears its save error");
                 }
                 finally
                 {

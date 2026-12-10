@@ -34,6 +34,8 @@ public sealed partial class ModSettingsUnityTests
         descriptor["DisplayName"] = "mutated caller dictionary";
         attachedDescriptor.ButtonLabel = "访问网页";
         yield return new WaitForSecondsRealtime(.35f);
+        T17Button actionsTab = page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip/Group_Actions").GetComponent<T17Button>();
+        Submit(actionsTab, page); yield return null; yield return null;
         Transform row = page.Right.Content.Find("Setting_@Action_update");
         T17Button action = row.Find("Action_update").GetComponent<T17Button>();
         T17Text standaloneTitle = row.Find("Name/Text").GetComponent<T17Text>();
@@ -50,6 +52,8 @@ public sealed partial class ModSettingsUnityTests
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "standalone-business-action.png")); yield return new WaitForEndOfFrame(); yield return null;
         Submit(action.transform, page);
         Check(calls == 1 && onMain && page.gameObject.activeInHierarchy, "standalone action invokes existing delegate on main thread");
+        Submit(page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip/Group_Types").GetComponent<T17Button>(), page);
+        yield return null; yield return null;
         RectTransform textRow = page.Right.Content.Find("Setting_Types_string") as RectTransform;
         NativeTextInput input = textRow.Find("ExactValue").GetComponent<NativeTextInput>();
         Enter(input, "name with action"); Submit(textRow.Find("Action_rename"), page);
@@ -68,7 +72,8 @@ public sealed partial class ModSettingsUnityTests
         Check(input.navigation.selectOnRight == textRow.Find("Action_rename").GetComponent<T17Button>()
             && input.navigation.selectOnRight.navigation.selectOnRight == textRow.Find("Default").GetComponent<T17Button>(),
             "attached action navigation follows input, action and default in their visible order");
-        page.Right.Reveal(textRow); yield return null; yield return null;
+        page.Domain.SetSelectedGameObject(textRow.Find("Action_rename").gameObject); yield return null; yield return null;
+        page.Right.Reveal(textRow); Canvas.ForceUpdateCanvases();
         CheckRaycast(textRow.Find("Action_rename").GetComponent<T17Button>(), page.Domain, "attached business button receives real canvas raycasts");
         MeasureActionLabel(configTitle, 1, "config title");
         MeasureActionLabel(attachedCaption, 2, "attached caption");
@@ -92,6 +97,8 @@ public sealed partial class ModSettingsUnityTests
         Check(nameEntry.Definition.Section == "Types" && nameEntry.Definition.Key == "string"
             && Convert.ToBase64String(before) == Convert.ToBase64String(File.ReadAllBytes(fixture.ConfigFilePath)),
             "caption changes do not rename the config key or write its file");
+        Submit(page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip/Group_Actions").GetComponent<T17Button>(), page);
+        yield return null; yield return null;
         Submit(page.Right.Content.Find("Setting_@Action_update/Action_update"), page);
         Check(Convert.ToBase64String(before) == Convert.ToBase64String(File.ReadAllBytes(fixture.ConfigFilePath)), "executing business action does not save configuration");
         int beforeDefaults = calls;
@@ -190,6 +197,8 @@ public sealed partial class ModSettingsUnityTests
         Dictionary<string, object> broken = ActionDescriptor("Fault", delegate { throw new InvalidOperationException("fixture action failure"); });
         IDisposable failing = ModSettingsPlugin.Instance.RegisterActionV1("fixture.00", "fault", broken);
         yield return new WaitForSecondsRealtime(.35f);
+        Submit(page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip/Group_Actions"), page);
+        yield return null;
         Submit(page.Right.Content.Find("Setting_@Action_fault/Action_fault"), page);
         Check(page.gameObject.activeSelf && page.transform.Find("SettingsBody/Explanation/Help").GetComponent<T17Text>().text.Contains("fixture action failure"),
             "callback failure is isolated and shown through existing error UI");
@@ -199,6 +208,8 @@ public sealed partial class ModSettingsUnityTests
         brokenPredicate["CanExecute"] = new Func<bool>(delegate { throw new InvalidOperationException("fixture predicate failure"); });
         IDisposable predicateLease = ModSettingsPlugin.Instance.RegisterActionV1("fixture.00", "predicate", brokenPredicate);
         yield return new WaitForSecondsRealtime(.35f);
+        Submit(page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip/Group_Actions"), page);
+        yield return null;
         Check(!page.Right.Content.Find("Setting_@Action_predicate/Action_predicate").GetComponent<T17Button>().interactable,
             "CanExecute exception disables only its action instead of breaking the page refresh");
         predicateLease.Dispose(); yield return new WaitForSecondsRealtime(.35f);

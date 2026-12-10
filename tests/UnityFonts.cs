@@ -9,16 +9,16 @@ public sealed partial class ModSettingsUnityTests
 {
     private void VerifySettingsTypography(NativePage page, T17Text category, T17Text setting, T17Text action)
     {
-        T17Text refresh = page.Right.Content.GetChild(2).GetComponentInChildren<T17Text>();
+        T17Text bodyText = page.BodyTextTemplate;
         T17Text banner = page.transform.Find("SettingsBody/HeaderBacker/Header").GetComponent<T17Text>();
         StringBuilder report = new StringBuilder(Localization.GetLanguage() + " " + Screen.width + "x" + Screen.height + "\n");
-        report.AppendLine("Refresh=" + refresh.font.name + " " + refresh.fontStyle + " Banner=" + banner.font.name);
+        report.AppendLine("Body=" + bodyText.font.name + " " + bodyText.fontStyle + " Banner=" + banner.font.name);
         bool sameFace = true, fits = true;
         foreach (T17Text label in new T17Text[] { category, setting, action })
         {
             Rect bounds = BoundsIn(label.rectTransform, page.Right.Viewport);
             TextGenerator glyphs = label.cachedTextGenerator;
-            sameFace &= label.font == refresh.font && label.fontStyle == refresh.fontStyle;
+            sameFace &= label.font == bodyText.font && label.fontStyle == bodyText.fontStyle;
             fits &= label.isActiveAndEnabled && !label.canvasRenderer.cull && glyphs.lineCount == 1
                 && glyphs.characterCountVisible >= label.text.Replace(" ", "").Length
                 && label.preferredWidth <= bounds.width + 1 && label.preferredHeight <= bounds.height + 1;
@@ -27,9 +27,9 @@ public sealed partial class ModSettingsUnityTests
                 + " lines=" + glyphs.lineCount + " visible=" + glyphs.characterCountVisible);
         }
         File.AppendAllText(Path.Combine(output, "settings-typography.txt"), report.ToString());
-        Check(refresh.text == Texts.Refresh && banner.font == page.TextTemplate.font && banner.font != refresh.font,
-            "toolbar and panel banner keep their distinct native font assets");
-        Check(sameFace, "category, config and standalone action titles match the Refresh button font and style");
+        Check(banner.font == page.TextTemplate.font && banner.font != bodyText.font,
+            "body labels and panel banner keep their distinct native font assets");
+        Check(sameFace, "category, config and standalone action titles match the native body font and style");
         Check(fits, "visible category, config and action titles fit at their existing label sizes in " + Localization.GetLanguage());
     }
 

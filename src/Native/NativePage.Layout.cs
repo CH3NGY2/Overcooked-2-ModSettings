@@ -37,6 +37,7 @@ namespace OC2ModSettings
         private void Reload(List<ModConfig> snapshot)
         {
             if (pinMenu != null) pinMenu.Close();
+            if (settingsMenu != null) settingsMenu.Close();
             StopContentBuild();
             NativeOverlay.ChoiceState choice = Overlay.RememberChoice();
             bool firstBuild = !contentBuilt;
@@ -52,6 +53,12 @@ namespace OC2ModSettings
             active = mods.Find(delegate(ModConfig m) { return m.Guid == selected; });
             if (active == null && mods.Count > 0) active = mods[0];
             PageMemory.Selected = active == null ? null : active.Guid;
+            if (choice != null && active != null && string.IsNullOrEmpty(query))
+            {
+                SettingRow choiceRow = active.Rows.Find(delegate(SettingRow row) { return ReferenceEquals(row.Entry, choice.Entry); });
+                if (choiceRow != null && choiceRow.Matches(query, PageMemory.Advanced))
+                    PageMemory.For(active.Guid).Category = choiceRow.Metadata.Category ?? string.Empty;
+            }
             if (firstBuild)
             {
                 rebuilding = true; search.interactable = clearSearch.interactable = false; SetHelp(Texts.Loading, Color.white);
@@ -219,34 +226,29 @@ namespace OC2ModSettings
             ClearFeedbackError(); SetHelp(null, Color.white);
             float width = Mathf.Max(300, Right.Viewport.rect.width), y = 0;
             search.SetValue(query);
-            T17Button advanced = ActionButton(Texts.Advanced + (PageMemory.Advanced ? " ✓" : ""), 0, y, width * .45f,
-                delegate { PageMemory.Advanced = !PageMemory.Advanced; BuildSettings(true, false); });
-            T17Button defaults = ActionButton(Texts.Defaults, width * .46f, y, width * .31f,
-                delegate { RestoreDefaults(); });
-            T17Button refresh = ActionButton(Texts.Refresh, width * .78f, y, width * .22f,
-                delegate { Catalog.Invalidate(); Reload(); });
-            advancedButton = advanced; defaultsButton = defaults; refreshButton = refresh;
-            y += 50;
+            BuildCategoryTabs(width);
             string category = null;
+            string selectedCategory = active == null ? null : PageMemory.For(active.Guid).Category;
             if (active != null)
                 foreach (SettingRow row in active.Rows)
                 {
-                    if (!row.Matches(query, PageMemory.Advanced)) continue;
-                    if (category != row.Metadata.Category)
+                    if (!row.Matches(query, PageMemory.Advanced)
+                        || (string.IsNullOrEmpty(query) && selectedCategory != null
+                            && (row.Metadata.Category ?? string.Empty) != selectedCategory)) continue;
+                    string rowCategory = row.Metadata.Category ?? string.Empty;
+                    if (category != rowCategory)
                     {
-                        category = row.Metadata.Category;
+                        category = rowCategory;
                         if (editors.Count > 0) y += 18;
-                        RectTransform header = NativeUi.Rect(Right.Content, "Category", Vector2.zero, Vector2.one);
-                        NativeUi.Box(header, 4, y, width - 8, 40);
-                        NativeUi.Backer(header, Palette.Category).raycastTarget = false;
-                        T17Text label = NativeUi.Text(BodyTextTemplate, header, "Label", row.DisplayCategory, 24);
-                        categoryLabels.Add(label, row);
-                        label.alignment = TextAnchor.MiddleCenter; label.color = Color.white;
-                        label.resizeTextForBestFit = true; label.resizeTextMinSize = 18; label.resizeTextMaxSize = 24;
-                        RectTransform divider = NativeUi.Rect(header, "Divider", Vector2.zero, new Vector2(1, 0));
-                        divider.sizeDelta = new Vector2(0, 2);
-                        NativeUi.Backer(divider, new Color(1, 1, 1, .38f)).raycastTarget = false;
-                        y += 48;
+                        if (!string.IsNullOrEmpty(query))
+                        {
+                            RectTransform header = NativeUi.Rect(Right.Content, "Category", Vector2.zero, Vector2.one);
+                            NativeUi.Box(header, 4, y, width - 8, 32);
+                            NativeUi.Backer(header, Palette.Category).raycastTarget = false;
+                            T17Text label = NativeUi.Text(BodyTextTemplate, header, "Label", row.DisplayCategory, 20);
+                            categoryLabels.Add(label, row); label.alignment = TextAnchor.MiddleCenter; label.color = Color.white;
+                            y += 36;
+                        }
                     }
                     EditorRow editor = EditorRow.Create(this, row, width - 32);
                     NativeUi.Box(editor.Root, 16, y, width - 32, editor.Height); y += editor.Height + 4;
@@ -261,14 +263,101 @@ namespace OC2ModSettings
             }
             Right.Height(y);
         }
-        internal T17Button ActionButton(string label, float x, float y, float width, Action click)
+        private void BuildCategoryTabs(float width)
         {
-            T17Button button = NativeUi.CloneButton(ButtonTemplate, Right.Content, label, label, click, this);
-            NativeUi.Box(button.GetComponent<RectTransform>(), x + 3, y, Mathf.Max(20, width - 6), 42);
-            button.SetEventSystem(Domain);
-            foreach (T17Text text in button.GetComponentsInChildren<T17Text>(true))
-            { text.resizeTextForBestFit = true; text.resizeTextMinSize = 14; text.resizeTextMaxSize = 21; }
-            return button;
+            List<SettingRow> groups = new List<SettingRow>();
+            if (active != null) foreach (SettingRow row in active.Rows)
+            {
+                if (row.Metadata.Hidden || (!PageMemory.Advanced && row.Metadata.Advanced)) continue;
+                bool found = false; foreach (SettingRow group in groups) if (group.Metadata.Category == row.Metadata.Category) { found = true; break; }
+                if (!found) groups.Add(row);
+            }
+            string selected = active == null ? null : PageMemory.For(active.Guid).Category;
+            bool showTabs = groups.Count > 1 && string.IsNullOrEmpty(query);
+            if (categoryTabs.gameObject.activeSelf != showTabs) categoryTabs.gameObject.SetActive(showTabs);
+            ((RectTransform)Right.Scroll.transform).offsetMax = new Vector2(0, showTabs ? -52 : 0);
+            if (!showTabs)
+            {
+                if (active != null && groups.Count <= 1) PageMemory.For(active.Guid).Category = groups.Count == 1 ? groups[0].Metadata.Category ?? string.Empty : null;
+                return;
+            }
+            bool reuse = categoryButtons.Count == groups.Count;
+            for (int i = 0; reuse && i < groups.Count; i++)
+                reuse = categoryButtons[i].name == "Group_" + (groups[i].Metadata.Category ?? string.Empty);
+            RectTransform viewport = (RectTransform)categoryTabs.Find("Viewport");
+            RectTransform strip;
+            if (!reuse)
+            {
+                NativeUi.ClearChildren(categoryTabs); categoryButtons.Clear();
+                viewport = NativeUi.Rect(categoryTabs, "Viewport", Vector2.zero, Vector2.one);
+                NativeUi.Backer(viewport, Color.clear);
+                viewport.gameObject.AddComponent<RectMask2D>();
+                strip = NativeUi.Rect(viewport, "Strip", new Vector2(0, 1), new Vector2(0, 1));
+                strip.pivot = new Vector2(0, 1);
+                viewport.gameObject.AddComponent<CategoryTabScroll>().Initialize(viewport, strip);
+            }
+            else strip = (RectTransform)viewport.Find("Strip");
+            float x = 0;
+            for (int i = 0; i < groups.Count; i++)
+            {
+                SettingRow group = groups[i];
+                string category = group.Metadata.Category ?? string.Empty;
+                T17Button tab;
+                if (reuse)
+                {
+                    tab = categoryButtons[i]; NativeUi.Label(tab.transform, group.DisplayCategory);
+                }
+                else
+                {
+                    tab = NativeUi.CloneButton(ButtonTemplate, strip, "Group_" + category, group.DisplayCategory,
+                        delegate { SelectCategory(category); }, this);
+                    categoryButtons.Add(tab);
+                }
+                T17Text label = tab.GetComponentInChildren<T17Text>();
+                label.fontSize = 23;
+                float tabWidth = Mathf.Clamp(Mathf.Ceil(label.preferredWidth) + 32, 120, Mathf.Max(150, width * .55f));
+                NativeUi.Box(tab.GetComponent<RectTransform>(), x, 2, tabWidth - 6, 42); x += tabWidth;
+                tab.SetEventSystem(Domain);
+            }
+            strip.sizeDelta = new Vector2(x, 42);
+            CategoryTabScroll scroll = viewport.GetComponent<CategoryTabScroll>();
+            if (selected == null || !groups.Exists(delegate(SettingRow row) { return (row.Metadata.Category ?? string.Empty) == selected; }))
+                PageMemory.For(active.Guid).Category = selected = groups[0].Metadata.Category ?? string.Empty;
+            for (int i = 0; i < groups.Count; i++)
+            {
+                bool current = (groups[i].Metadata.Category ?? string.Empty) == selected;
+                foreach (T17Text text in categoryButtons[i].GetComponentsInChildren<T17Text>(true))
+                    text.color = current ? new Color(1f, .82f, .35f) : Color.white;
+            }
+            scroll.Center(categoryButtons[groups.FindIndex(delegate(SettingRow row) { return (row.Metadata.Category ?? string.Empty) == selected; })].GetComponent<RectTransform>());
+        }
+        private void SelectCategory(string category)
+        {
+            if (active == null) return;
+            ModMemory memory = PageMemory.For(active.Guid);
+            if (!string.IsNullOrEmpty(query) || memory.Category == category) return;
+            memory.Category = category; memory.Scroll = 0; memory.Focus = null; memory.Control = null;
+            BuildSettings(true, false);
+        }
+        private void OpenSettingsMenu()
+        {
+            if (!ownedState || rebuilding || Overlay.IsOpen) return;
+            if (settingsMenu != null) { settingsMenu.Close(); return; }
+            if (pinMenu != null) pinMenu.Close();
+            Canvas canvas = GetComponentInParent<Canvas>();
+            if (canvas == null) return;
+            RectTransform button = (RectTransform)settingsButton.transform;
+            GraphicRaycaster raycaster = canvas.GetComponent<GraphicRaycaster>();
+            Camera camera = raycaster == null ? null : raycaster.eventCamera;
+            Vector2 point = RectTransformUtility.WorldToScreenPoint(camera, button.TransformPoint(new Vector2(button.rect.xMax, button.rect.yMin)));
+            settingsMenu = SettingsActionMenu.Open(this, canvas, point);
+        }
+        internal void CloseSettingsMenu(SettingsActionMenu menu) { if (settingsMenu == menu) settingsMenu = null; }
+        internal void RunSettingsAction(int action)
+        {
+            if (action == 0) { PageMemory.Advanced = !PageMemory.Advanced; BuildSettings(true, false); }
+            else if (action == 1) RestoreDefaults();
+            else { Catalog.Invalidate(); Reload(); }
         }
         private void RestoreDefaults()
         {
@@ -301,8 +390,8 @@ namespace OC2ModSettings
         private void CollectRightControls()
         {
             rightControls.Clear();
-            rightControls.Add(search); rightControls.Add(clearSearch); rightControls.Add(close);
-            rightControls.Add(advancedButton); rightControls.Add(defaultsButton); rightControls.Add(refreshButton);
+            rightControls.Add(search); rightControls.Add(clearSearch); rightControls.Add(settingsButton); rightControls.Add(close);
+            if (categoryTabs.gameObject.activeSelf) foreach (T17Button tab in categoryButtons) rightControls.Add(tab);
             foreach (EditorRow editor in editors) rightControls.AddRange(editor.Controls);
         }
         private void WireNavigation()
@@ -335,12 +424,15 @@ namespace OC2ModSettings
                     RefreshFeedback();
                 };
             }
+            Selectable firstSetting = categoryTabs.gameObject.activeSelf ? categoryButtons[0] : RememberedControl();
             Navigation searchNav = search.navigation; searchNav.selectOnRight = clearSearch;
-            searchNav.selectOnDown = advancedButton; search.navigation = searchNav;
-            Navigation clearNav = clearSearch.navigation; clearNav.selectOnLeft = search; clearNav.selectOnRight = close;
-            clearNav.selectOnUp = null; clearNav.selectOnDown = advancedButton; clearSearch.navigation = clearNav;
-            Navigation closeNav = close.navigation; closeNav.selectOnLeft = clearSearch; closeNav.selectOnUp = null;
-            closeNav.selectOnDown = advancedButton; close.navigation = closeNav;
+            searchNav.selectOnDown = firstSetting; search.navigation = searchNav;
+            Navigation clearNav = clearSearch.navigation; clearNav.selectOnLeft = search; clearNav.selectOnRight = settingsButton;
+            clearNav.selectOnUp = null; clearNav.selectOnDown = firstSetting; clearSearch.navigation = clearNav;
+            Navigation settingsNav = settingsButton.navigation; settingsNav.selectOnLeft = clearSearch; settingsNav.selectOnRight = close; settingsNav.selectOnUp = null;
+            settingsNav.selectOnDown = firstSetting; settingsButton.navigation = settingsNav;
+            Navigation closeNav = close.navigation; closeNav.selectOnLeft = settingsButton; closeNav.selectOnUp = null;
+            closeNav.selectOnDown = firstSetting; close.navigation = closeNav;
             foreach (EditorRow row in editors)
                 for (int i = 0; i < row.Controls.Count; i++)
                 {

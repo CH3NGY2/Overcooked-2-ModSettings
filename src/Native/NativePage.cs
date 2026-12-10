@@ -25,7 +25,10 @@ namespace OC2ModSettings
         private ModConfig active;
         private T17Text help;
         private NativeTextInput search;
-        private T17Button clearSearch, close, advancedButton, defaultsButton, refreshButton;
+        private T17Button clearSearch, close, settingsButton;
+        private RectTransform categoryTabs;
+        private readonly List<T17Button> categoryButtons = new List<T17Button>();
+        private SettingsActionMenu settingsMenu;
         private OverlayDismiss outsideDismiss;
         private SupportedLanguages language;
         private string query = string.Empty;
@@ -91,23 +94,37 @@ namespace OC2ModSettings
             // Share the top controls' anchor; keep only a small gap below their lower edge.
             area.offsetMax = new Vector2(0, -HeaderControlHeight * .5f - ContentTopGap);
             Left = new ScrollColumn(area, "Mods", Vector2.zero, new Vector2(.28f, 1));
+            categoryTabs = NativeUi.Rect(area, "CategoryTabs", new Vector2(.30f, 1), Vector2.one);
+            categoryTabs.offsetMin = new Vector2(0, -48);
             Right = new ScrollColumn(area, "Settings", new Vector2(.30f, 0), Vector2.one);
             Left.AddScrollbar(ScrollbarTemplate, Palette.Normal); Right.AddScrollbar(ScrollbarTemplate, Palette.Normal);
             search = NativeTextInput.Create(this, body, "Search", query, Texts.Search);
             search.Changed = delegate(string value)
             { Remember(); query = value; BuildSettings(false, true); return true; };
-            const float closeStart = .885f, controlGap = 10;
-            PlaceHeaderControl((RectTransform)search.transform, .61f, closeStart, 0, -HeaderControlHeight - 2 * controlGap);
-            clearSearch = NativeUi.CloneButton(ButtonTemplate, body, "ClearSearch", "×", ClearSearch, this);
-            PlaceHeaderControl((RectTransform)clearSearch.transform, closeStart, closeStart, -HeaderControlHeight - controlGap, -controlGap);
+            const float closeStart = .885f, gap = 8, buttonWidth = HeaderControlHeight;
+            PlaceHeaderControl((RectTransform)search.transform, .61f, closeStart, 0, -2 * buttonWidth - 3 * gap);
+            clearSearch = NativeUi.CloneButton(ButtonTemplate, body, "ClearSearch", "", ClearSearch, this);
+            PlaceHeaderControl((RectTransform)clearSearch.transform, closeStart, closeStart, -2 * buttonWidth - 2 * gap, -buttonWidth - 2 * gap);
             clearSearch.SetEventSystem(Domain);
+            AddHeaderIcon(clearSearch, "ClearIcon", NativeIcons.Clear);
+            settingsButton = NativeUi.CloneButton(ButtonTemplate, body, "SettingsActions", "", OpenSettingsMenu, this);
+            PlaceHeaderControl((RectTransform)settingsButton.transform, closeStart, closeStart, -buttonWidth - gap, -gap);
+            AddHeaderIcon(settingsButton, "Gear", NativeIcons.Gear);
+            settingsButton.SetEventSystem(Domain);
             // Leave the native frame's lower-left notch clear for the Description footer.
-            help = NativeUi.Text(TextTemplate, NativeUi.Rect(body, "Explanation", new Vector2(.21f, .105f), new Vector2(.965f, .165f)), "Help", "", 18);
+            help = NativeUi.Text(BodyTextTemplate, NativeUi.Rect(body, "Explanation", new Vector2(.21f, .105f), new Vector2(.965f, .165f)), "Help", "", 18);
             close = NativeUi.CloneButton(ButtonTemplate, body, "CloseModSettings", Texts.Close, delegate { Hide(true, false); }, this);
             PlaceHeaderControl((RectTransform)close.transform, closeStart, .97f, 0, 0);
             close.SetEventSystem(Domain);
             Overlay = new NativeOverlay(this, body);
             BuildShortcut(body);
+        }
+        private static void AddHeaderIcon(T17Button button, string name, Sprite sprite)
+        {
+            Vector2 center = new Vector2(.5f, .5f);
+            RectTransform rect = NativeUi.Rect(button.transform, name, center, center);
+            rect.sizeDelta = new Vector2(26, 26); rect.anchoredPosition = Vector2.zero;
+            Image image = rect.gameObject.AddComponent<Image>(); image.sprite = sprite; image.raycastTarget = false;
         }
         private void ClearSearch()
         {
@@ -137,6 +154,7 @@ namespace OC2ModSettings
             if (Time.frameCount <= cancelHandledFrame + 1) return;
             cancelHandledFrame = Time.frameCount;
             if (Overlay.IsOpen) { Overlay.Close(); return; }
+            if (settingsMenu != null) { settingsMenu.Close(); return; }
             if (pinMenu != null) { pinMenu.Close(); return; }
             if (EndShortcutCapture()) return;
             if (search != null && search.HasPending) { search.Cancel(); return; }
@@ -174,7 +192,9 @@ namespace OC2ModSettings
             if (!ownedState) return; ownedState = false;
             StopContentBuild();
             if (pinMenu != null) pinMenu.Close();
+            if (settingsMenu != null) settingsMenu.Close();
             hoveredRow = null; hoveredControl = null; hoveredWarning = null;
+            pointerDescription = null; HideDescription();
             ClearFeedbackError();
             if (litRow != null) litRow.Paint(false);
             if (litControl != null) litControl.Paint(false);
@@ -189,7 +209,7 @@ namespace OC2ModSettings
             bool keyboardCancel = Input.GetKeyUp(KeyCode.Escape);
             bool mappedCancel = cancelButton != null && cancelButton.JustReleased();
             if (ownedState && !Domain.IsDisabled() && (keyboardCancel || mappedCancel)) Cancel();
-            if (ownedState && !Overlay.IsOpen && pinMenu == null && (Input.GetKeyDown(KeyCode.Menu)
+            if (ownedState && !Overlay.IsOpen && pinMenu == null && settingsMenu == null && (Input.GetKeyDown(KeyCode.Menu)
                 || (Input.GetKeyDown(KeyCode.F10) && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)))))
             {
                 GameObject selected = Domain == null ? null : Domain.currentSelectedGameObject;
@@ -237,15 +257,13 @@ namespace OC2ModSettings
             NativeUi.Label(bannerTitle.transform, Texts.PanelTitle);
             search.SetPlaceholder(Texts.Search); NativeUi.Label(close.transform, Texts.Close);
             RefreshShortcutKey();
-            if (advancedButton != null) NativeUi.Label(advancedButton.transform, Texts.Advanced + (PageMemory.Advanced ? " ✓" : ""));
-            if (defaultsButton != null) NativeUi.Label(defaultsButton.transform, Texts.Defaults);
-            if (refreshButton != null) NativeUi.Label(refreshButton.transform, Texts.Refresh);
             Transform empty = Right.Content.Find("Empty"); if (empty != null) NativeUi.Label(empty, Texts.Empty);
             foreach (EditorRow editor in editors) editor.RefreshLanguage();
             foreach (NativeTextInput input in GetComponentsInChildren<NativeTextInput>(true))
                 if (input.Invalid) InputValidationChanged(input);
             Overlay.RefreshLanguage();
             if (pinMenu != null) pinMenu.RefreshLanguage();
+            if (settingsMenu != null) settingsMenu.RefreshLanguage();
             return true;
         }
         private void MarkInputDirty() { inputDirty = true; }
@@ -274,7 +292,7 @@ namespace OC2ModSettings
         }
         private void Remember()
         {
-            if (active == null) return;
+            if (active == null || !string.IsNullOrEmpty(query)) return;
             ModMemory memory = PageMemory.For(active.Guid); memory.Scroll = Right.Content.anchoredPosition.y;
             foreach (EditorRow editor in editors)
                 if (editor.Owns(Domain == null ? null : Domain.currentSelectedGameObject))

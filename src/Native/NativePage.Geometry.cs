@@ -54,7 +54,7 @@ namespace OC2ModSettings
 
             RectTransform title = bannerTitle.rectTransform;
             title.anchorMin = Vector2.zero; title.anchorMax = Vector2.one; title.pivot = new Vector2(.5f, .5f);
-            title.offsetMin = new Vector2(titleInset, 26); title.offsetMax = new Vector2(-titleInset, -24);
+            title.offsetMin = new Vector2(titleInset, 32); title.offsetMax = new Vector2(-titleInset, -18);
             bannerTitle.alignment = TextAnchor.MiddleCenter; bannerTitle.raycastTarget = false;
             bannerTitle.horizontalOverflow = HorizontalWrapMode.Wrap; bannerTitle.verticalOverflow = VerticalWrapMode.Truncate;
             bannerTitle.resizeTextForBestFit = true; bannerTitle.resizeTextMinSize = 36; bannerTitle.resizeTextMaxSize = 80;

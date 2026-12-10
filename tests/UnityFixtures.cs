@@ -26,7 +26,7 @@ public sealed partial class ModSettingsUnityTests
                 config.Bind("Types", "long", long.MaxValue, "Long"); config.Bind("Types", "ulong", ulong.MaxValue, "Unsigned long");
                 config.Bind("Types", "float", .25f, "Float"); config.Bind("Types", "double", .125, "Double");
                 config.Bind("Types", "decimal", decimal.MaxValue, "Exact decimal");
-                config.Bind("Types", "range", .3f, new ConfigDescription("Preview before release", new AcceptableValueRange<float>(0, 1), new object[0]));
+                config.Bind("Types", "range", .3f, new ConfigDescription("Preview before release. Drag the slider to preview the new value while keeping the current saved value. Release the slider to apply the preview and save the new setting.", new AcceptableValueRange<float>(0, 1), new object[0]));
                 config.Bind("Types", "choice", "A", new ConfigDescription("Candidates", new AcceptableValueList<string>("A", "B", "C"), new object[0]));
                 config.Bind("Types", "enum", KeyCode.Space, "Key capture");
                 config.Bind("Types", "ordinaryEnum", SampleChoice.First, "Ordinary enum");
@@ -36,6 +36,7 @@ public sealed partial class ModSettingsUnityTests
                 config.Bind("Types", "vector2", new Vector2(1, 2), "Vector2"); config.Bind("Types", "vector3", new Vector3(1, 2, 3), "Vector3");
                 config.Bind("Types", "vector4", new Vector4(1, 2, 3, 4), "Vector4");
                 config.Bind("Types", "quaternion", Quaternion.identity, "Quaternion"); config.Bind("Types", "rect", new Rect(1, 2, 3, 4), "Rect");
+                config.Bind("ZZOther", "grouped", true, "Second group");
             }
             else config.Bind("General", "Enabled", true, "Fixture setting");
             leases.Add(ModSettingsPlugin.Instance.RegisterConfigV1("fixture." + i.ToString("D2"),

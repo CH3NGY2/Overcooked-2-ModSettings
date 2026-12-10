@@ -24,6 +24,7 @@ public sealed partial class ModSettingsUnityTests
         ConfigEntry<string> choice = file.Bind(section, "Choice", "low",
             new ConfigDescription("Raw choice help", new AcceptableValueList<string>("low", "high"), display));
         file.Bind(section, "Raw", true, new ConfigDescription("Raw option help", null, display));
+        file.Bind("ZZOther", "Separate", true, "Separate category");
         file.Save();
         byte[] originalConfig = File.ReadAllBytes(file.ConfigFilePath);
         int callbacks = 0;
@@ -64,7 +65,7 @@ public sealed partial class ModSettingsUnityTests
                 Transform tab = page.Left.Content.Find("Mod_" + owner);
                 Check(tab != null && Caption(tab) == "API Translation Fixture", "English registration overrides filename-backed MOD name");
                 Submit(tab, page); yield return null; yield return null; yield return null;
-                T17Text groupLabel = page.Right.Content.Find("Category/Label").GetComponent<T17Text>();
+                T17Text groupLabel = page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip").GetChild(0).GetComponentInChildren<T17Text>();
                 Transform group = groupLabel.transform;
                 RectTransform row = page.Right.Content.Find("Setting_Fixture_Number") as RectTransform;
                 Transform rawRow = page.Right.Content.Find("Setting_Fixture_Raw");
@@ -86,7 +87,9 @@ public sealed partial class ModSettingsUnityTests
 
                 page.Right.Reveal(row); page.Domain.SetSelectedGameObject(input.gameObject); yield return null; yield return null;
                 page.KeyboardFeedback();
-                Check(Caption(explanation) == "English file guidance", "the actual focused config row uses a file-backed description");
+                HoverSettings(page, row, new Vector2(.1f, .5f));
+                Check(HoverDescription(page) == "English file guidance", "the hovered config row uses a file-backed description");
+                page.KeyboardFeedback();
                 page.Left.Reveal(tab as RectTransform); yield return null; yield return null;
                 Submit(input, page); input.ChangeText("-");
                 int caret = input.Caret;
@@ -100,7 +103,7 @@ public sealed partial class ModSettingsUnityTests
                     "sameRow=" + (page.Right.Content.Find("Setting_Fixture_Number") == row),
                     "selected=" + page.Domain.currentSelectedGameObject, "revision=" + page.Catalog.Revision
                 });
-                Check(page.Left.Content.Find("Mod_" + owner) == tab && Caption(tab) == "● 注册翻译模组"
+                Check(page.Left.Content.Find("Mod_" + owner) == tab && Caption(tab) == "注册翻译模组"
                     && Caption(group) == "文件分区" && numberLabel.text == "注册数字"
                     && Caption(actionRow.Find("Name")) == fileTitle && actionLabel.text == apiButton
                     && Caption(inspect.transform) == "注册详情",
@@ -119,16 +122,20 @@ public sealed partial class ModSettingsUnityTests
                 Check(Convert.ToBase64String(originalConfig) == Convert.ToBase64String(File.ReadAllBytes(file.ConfigFilePath)),
                     "translation registration and language switching do not write the real fixture config");
                 input.Cancel(); page.KeyboardFeedback();
-                Check(Caption(explanation) == "", "an explicit empty translated description does not fall through to a file or raw text");
+                HoverSettings(page, row, new Vector2(.1f, .5f));
+                Check(HoverDescription(page) == "", "an explicit empty translated description does not fall through to a file or raw text");
 
                 page.Domain.SetSelectedGameObject(inspect.gameObject); yield return null; yield return null;
                 page.KeyboardFeedback();
-                Check(Caption(explanation) == "查看当前数字的详情", "attached action help is independent of its configuration row");
+                HoverSettings(page, (RectTransform)inspect.transform, new Vector2(.5f, .5f));
+                Check(HoverDescription(page) == "查看当前数字的详情", "attached action help is independent of its configuration row");
 
                 page.Right.Reveal(actionRow); yield return null; yield return null;
                 page.Domain.SetSelectedGameObject(run.gameObject); yield return null; yield return null;
                 page.KeyboardFeedback();
-                Check(Caption(explanation) == "文件动作说明", "standalone action focus reads its exact-locale file description");
+                HoverSettings(page, actionRow, new Vector2(.1f, .5f));
+                Check(HoverDescription(page) == "文件动作说明", "standalone action hover reads its exact-locale file description");
+                page.KeyboardFeedback();
                 Canvas.ForceUpdateCanvases();
                 Rect tabAfter = BoundsIn(tab as RectTransform, body);
                 Rect actionBounds = BoundsIn((RectTransform)run.transform, body), labelBounds = BoundsIn(actionLabel.rectTransform, body);
@@ -150,13 +157,14 @@ public sealed partial class ModSettingsUnityTests
                 VerifySettingsTypography(page, groupLabel, numberLabel, actionTitle);
 
                 testLanguage = SupportedLanguages.French; yield return new WaitForSecondsRealtime(.4f); yield return null;
-                Check(Caption(tab) == "● API Translation Fixture" && Caption(group) == "File Group" && numberLabel.text == "File Number"
+                HoverSettings(page, actionRow, new Vector2(.1f, .5f));
+                Check(Caption(tab) == "API Translation Fixture" && Caption(group) == "File Group" && numberLabel.text == "File Number"
                     && actionLabel.text == "API Run" && Caption(inspect.transform) == "File Inspect"
-                    && Caption(rawRow.Find("Name")) == "Raw" && Caption(explanation) == "English file action guidance",
+                    && Caption(rawRow.Find("Name")) == "Raw" && HoverDescription(page) == "English file action guidance",
                     "missing French translations use English API, then English file, then raw fields independently");
                 testLanguage = SupportedLanguages.Chinese; replacement.Dispose(); replacement = null;
                 yield return new WaitForSecondsRealtime(.4f); yield return null;
-                Check(Caption(tab) == "● 文件翻译模组" && numberLabel.text == "文件数字" && actionLabel.text == "文件运行"
+                Check(Caption(tab) == "文件翻译模组" && numberLabel.text == "文件数字" && actionLabel.text == "文件运行"
                     && Caption(inspect.transform) == "文件详情" && page.Right.Content.Find("Setting_Fixture_Number") == row,
                     "disposing the current lease restores direct file-backed Chinese text in place");
                 Submit(run, page); Submit(inspect, page);

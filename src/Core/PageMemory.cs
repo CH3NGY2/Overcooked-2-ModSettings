@@ -7,6 +7,7 @@ namespace OC2ModSettings
         internal float Scroll;
         internal string Focus;
         internal string Control;
+        internal string Category;
     }
     internal static class PageMemory
     {

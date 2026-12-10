@@ -8,6 +8,7 @@ using HarmonyLib;
 using OC2ModSettings;
 using OC2ModSettings.SDK;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 public sealed partial class ModSettingsUnityTests
@@ -82,11 +83,18 @@ public sealed partial class ModSettingsUnityTests
                 Check(Caption(entryButton.transform) == Texts.Title, "native entry follows " + current);
                 VerifyBanner(page);
                 Check(Caption(page.transform.Find("SettingsBody/CloseModSettings")) == Texts.Close && Caption(search.transform) == Texts.Search
-                    && Caption(clear) == "×", "cached search and close follow language and keep a universal clear symbol in " + current);
+                    && clear.Find("ClearIcon").GetComponent<Image>().sprite == NativeIcons.Clear,
+                    "cached search and close follow language and keep a universal clear icon in " + current);
                 Check(Caption(footer) == currentKey, "idle shortcut shows only the key in " + current);
-                T17Button[] toolbar = page.Right.Content.GetComponentsInChildren<T17Button>();
-                Check(Caption(toolbar[0].transform).StartsWith(Texts.Advanced) && Caption(toolbar[1].transform) == Texts.Defaults
-                    && Caption(toolbar[2].transform) == Texts.Refresh, "toolbar follows " + current);
+                Transform gear = page.transform.Find("SettingsBody/SettingsActions");
+                Check(gear.Find("Gear").GetComponent<Image>().sprite == NativeIcons.Gear, "settings gear icon remains visible in " + current);
+                T17Button gearButton = gear.GetComponent<T17Button>();
+                ExecuteEvents.Execute(gearButton.gameObject, new BaseEventData(page.Domain), ExecuteEvents.submitHandler);
+                SettingsActionMenu menu = page.transform.root.GetComponentInChildren<SettingsActionMenu>(true);
+                T17Button[] actions = menu.GetComponentsInChildren<T17Button>(true);
+                Check(Caption(actions[0].transform).StartsWith(Texts.Advanced) && Caption(actions[1].transform) == Texts.Defaults
+                    && Caption(actions[2].transform) == Texts.Refresh, "gear actions follow " + current);
+                menu.Close();
                 Check(Caption(page.Right.Content.Find("Setting_General_Shortcut/Capture")) == Texts.Rebind
                     && Caption(page.Right.Content.Find("Setting_General_Color/PickColor")) == Texts.PickColor, "row actions follow " + current);
                 Check(Caption(page.Right.Content.Find("Setting_General_Boolean/Toggle")) == Texts.Boolean(true), "toggle uses official translation for " + current);
@@ -115,14 +123,18 @@ public sealed partial class ModSettingsUnityTests
             ScreenCapture.CaptureScreenshot(Path.Combine(output, "shortcut-recording-french.png")); yield return new WaitForEndOfFrame(); yield return null;
             page.Cancel(); yield return null; yield return null;
             testLanguage = SupportedLanguages.English; yield return new WaitForSecondsRealtime(.4f);
+            Submit(page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip/Group_Language"), page);
             Submit(page.Right.Content.Find("Setting_Language_Language/Dropdown"), page); yield return null; yield return null;
             Submit(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_1"), page);
             yield return new WaitForSecondsRealtime(.4f); yield return null;
+            Submit(page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip/Group_常用功能"), page);
+            yield return null; yield return null;
             Check(language.Value == "zh" && Caption(page.Right.Content.Find("Setting_General_Role/Dropdown")) == "游戏默认 ▾",
                 "selecting the MOD's real language dropdown refreshes other dropdown current values without Enter");
             Submit(page.Right.Content.Find("Setting_General_Role/Dropdown"), page); yield return null; yield return null;
             Check(Caption(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_1")) == "强制主机", "reopened candidates use the language chosen through the settings UI");
             page.Overlay.Close(); language.Value = "en"; yield return new WaitForSecondsRealtime(.4f); yield return null;
+            Submit(page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip/Group_General"), page);
             Submit(page.Right.Content.Find("Setting_General_Role/Dropdown"), page); yield return null; yield return null;
             Check(Caption(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_1")) == "Force host", "dropdown initially reads consumer English formatter");
             page.Overlay.FocusChoice(1); yield return null; yield return null;
@@ -160,6 +172,8 @@ public sealed partial class ModSettingsUnityTests
             Check(Caption(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_0")) == "强制主机", "open dropdown detects candidate reordering without an API rebuild");
             Submit(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_0"), page);
             Check(role.Value == "host", "candidate reordering cannot redirect click to previous index value");
+            Submit(page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip/Group_General"), page);
+            yield return null; yield return null;
             Submit(page.Right.Content.Find("Setting_General_Color/PickColor"), page); yield return null; yield return null;
             ColorPicker picker = page.Overlay.Root.GetComponentInChildren<ColorPicker>(); Transform colorOverlay = page.Overlay.Root;
             picker.Hex.Begin(); picker.Hex.ChangeText("#invalid");

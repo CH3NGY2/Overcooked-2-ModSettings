@@ -52,12 +52,12 @@ public sealed partial class ModSettingsUnityTests
         page.Right.Reveal(boolean); page.Domain.SetSelectedGameObject(toggle.gameObject); yield return null; yield return null;
         HoverSettings(page, boolean, new Vector2(.1f, .5f));
         Check(SameColor(boolean.GetComponent<Image>().color, highlight) && SameColor(toggle.targetGraphic.color, normal)
-            && SameColor(defaults.targetGraphic.color, normal) && help.text == fixture["Types", "boolean"].Description.Description,
+             && SameColor(defaults.targetGraphic.color, normal) && HoverDescription(page) == fixture["Types", "boolean"].Description.Description,
             "row whitespace highlights only the row and displays its exact Description");
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "feedback-row.png")); yield return new WaitForEndOfFrame(); yield return null;
         HoverSettings(page, toggle.GetComponent<RectTransform>(), new Vector2(.75f, .5f));
         Check(SameColor(toggle.targetGraphic.color, highlight) && SameColor(boolean.GetComponent<Image>().color, rowNormal)
-            && SameColor(defaults.targetGraphic.color, normal) && help.text == fixture["Types", "boolean"].Description.Description,
+             && SameColor(defaults.targetGraphic.color, normal) && HoverDescription(page) == fixture["Types", "boolean"].Description.Description,
             "hovering the toggle removes row highlight and highlights only that child");
         Check((toggle.transform.Find("StateIcon") as RectTransform).sizeDelta == new Vector2(64, 64), "theme retains the 64 by 64 toggle icon");
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "feedback-control.png")); yield return new WaitForEndOfFrame(); yield return null;
@@ -66,10 +66,10 @@ public sealed partial class ModSettingsUnityTests
         NativeTextInput text = textRow.Find("ExactValue").GetComponent<NativeTextInput>();
         HoverSettings(page, text.GetComponent<RectTransform>(), new Vector2(.5f, .5f));
         Check(SameColor(text.targetGraphic.color, highlight) && SameColor(toggle.targetGraphic.color, normal)
-            && help.text == fixture["Types", "string"].Description.Description, "hover changes Description and clears the previous child highlight");
+             && HoverDescription(page) == fixture["Types", "string"].Description.Description, "hover changes Description and clears the previous child highlight");
         page.KeyboardFeedback(); page.Domain.SetSelectedGameObject(text.gameObject); yield return null; yield return null;
-        Check(SameColor(text.targetGraphic.color, highlight) && help.text == fixture["Types", "string"].Description.Description,
-            "native selection highlights input and shows Description without a mouse");
+         Check(SameColor(text.targetGraphic.color, highlight) && HoverDescription(page) == "" && help.text != fixture["Types", "string"].Description.Description,
+             "native selection highlights input without keeping a stale pointer description");
         HoverSettings(page, search.GetComponent<RectTransform>(), new Vector2(.5f, .5f));
         Check(SameColor(search.targetGraphic.color, highlight) && SameColor(text.targetGraphic.color, normal) && help.text == "",
             "search uses the shared theme and clears unrelated Description without the removed hint");
@@ -78,7 +78,7 @@ public sealed partial class ModSettingsUnityTests
         PreviewSlider slider = range.Find("Range").GetComponent<PreviewSlider>();
         HoverSettings(page, slider.GetComponent<RectTransform>(), new Vector2(.3f, .5f));
         Check(SameColor(slider.GetComponent<Image>().color, highlight) && SameColor(range.GetComponent<Image>().color, rowNormal)
-            && help.text == fixture["Types", "range"].Description.Description, "slider highlights its rail without highlighting the enclosing row");
+             && HoverDescription(page) == fixture["Types", "range"].Description.Description, "slider highlights its rail without highlighting the enclosing row");
         Graphic handle = slider.handleRect.GetComponent<Graphic>();
         Check(SameColor(handle.color, Color.white) && SameColor(handle.canvasRenderer.GetColor(), Color.white),
             "focused slider retains a white handle and renderer tint over the themed rail");
@@ -102,5 +102,11 @@ public sealed partial class ModSettingsUnityTests
             + (toggle.transform.Find("StateIcon") as RectTransform).rect + "\nTitle=" + boolean.Find("Name").GetComponentInChildren<T17Text>().color
             + "\nFooter=" + help.text + "\nScreen=" + Screen.width + "x" + Screen.height);
         page.Right.Content.anchoredPosition = Vector2.zero;
+    }
+
+    private static string HoverDescription(NativePage page)
+    {
+        Transform popup = page.Right.Viewport.parent.Find("SettingDescription");
+        return popup != null && popup.gameObject.activeSelf ? popup.Find("Label").GetComponent<T17Text>().text : "";
     }
 }

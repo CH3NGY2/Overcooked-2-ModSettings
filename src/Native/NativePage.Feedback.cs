@@ -13,6 +13,12 @@ namespace OC2ModSettings
         private KeyCapture inlineKeyCapture;
         private ConfigEntryBase failedShortcut;
         private string feedbackError;
+        private RectTransform descriptionPopup;
+        private T17Text descriptionText;
+        private string pointerDescription;
+        private Vector2 descriptionPointer;
+        private Vector2 lastMousePosition;
+        private Camera descriptionCamera;
         private static readonly Color ErrorColor = new Color(.7f, .08f, .05f);
         private static readonly Color WarningColor = new Color32(68, 44, 12, 255);
         internal void InputValidationChanged(NativeTextInput input)
@@ -28,6 +34,9 @@ namespace OC2ModSettings
         }
         internal void PointerFeedback(PointerEventData data, GameObject fallback)
         {
+            descriptionPointer = data.position;
+            lastMousePosition = Input.mousePosition;
+            descriptionCamera = data.enterEventCamera;
             GameObject hit = data.pointerCurrentRaycast.gameObject;
             if (hit == null) hit = fallback;
             hoveredWarning = hit == null ? null : hit.GetComponentInParent<ShortcutWarning>();
@@ -63,6 +72,7 @@ namespace OC2ModSettings
             if (hoveredWarning == target) hoveredWarning = null;
             if (litRow == target) litRow = null;
             if (litControl == target) litControl = null;
+            if (hoveredRow == null) HideDescription();
         }
         internal void RefreshFeedback()
         {
@@ -81,6 +91,7 @@ namespace OC2ModSettings
             if (litControl != null) litControl.Paint(true);
             if (litRow != null) litRow.Paint(true);
             if (help == null) return;
+            pointerDescription = null;
             if (failedShortcut == null) feedbackError = null;
             if (invalidInput != null && invalidInput.IsEditing && invalidInput.Invalid) SetHelp(invalidInput.ValidationMessage, ErrorColor);
             else if (feedbackError != null) SetHelp(feedbackError, ErrorColor);
@@ -99,9 +110,63 @@ namespace OC2ModSettings
                 int count = detail == null && string.IsNullOrEmpty(description) && shortcutConflicts != null ? shortcutConflicts.Count(active) : 0;
                 if (detail != null) SetHelp(detail, WarningColor);
                 else if (count > 0) SetHelp(Texts.ShortcutDuplicateCount(count), WarningColor);
-                else SetHelp(description, Color.white);
+                else SetHelp(null, Color.white);
+                if (!byKeyboard && detail == null && !string.IsNullOrEmpty(description)) pointerDescription = description;
             }
+            UpdateDescription(descriptionPointer);
         }
+
+        private void LateUpdate()
+        {
+            if (pointerDescription == null) return;
+            Vector2 mouse = Input.mousePosition;
+            if (mouse != lastMousePosition) descriptionPointer = lastMousePosition = mouse;
+            UpdateDescription(descriptionPointer);
+        }
+
+        private void UpdateDescription(Vector2 pointer)
+        {
+            if (!ownedState || rebuilding || hoveredRow == null || string.IsNullOrEmpty(pointerDescription)
+                || Overlay.IsOpen || settingsMenu != null || pinMenu != null)
+            { HideDescription(); return; }
+            RectTransform viewport = Right.Viewport;
+            Vector2 point;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(viewport, pointer, descriptionCamera, out point)
+                || !viewport.rect.Contains(point)
+                || !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)hoveredRow.transform, pointer, descriptionCamera))
+            { HideDescription(); return; }
+            if (descriptionPopup == null)
+            {
+                descriptionPopup = NativeUi.Rect(viewport.parent, "SettingDescription", Vector2.zero, Vector2.one);
+                NativeUi.Backer(descriptionPopup, new Color(.08f, .14f, .20f, .96f)).raycastTarget = false;
+                descriptionText = NativeUi.Text(BodyTextTemplate, descriptionPopup, "Label", "", 20);
+                descriptionText.alignment = TextAnchor.UpperLeft;
+                descriptionText.color = Color.white;
+            }
+            Rect bounds = viewport.rect;
+            const float gap = 12;
+            if (descriptionText.text != pointerDescription) NativeUi.Label(descriptionText.transform, pointerDescription);
+            float preferredWidth = Mathf.Ceil(descriptionText.preferredWidth) + 16;
+            float left = point.x + gap;
+            float width = Mathf.Min(preferredWidth, bounds.xMax - left);
+            if (width < Mathf.Min(preferredWidth, 150))
+            {
+                float right = point.x - gap;
+                width = Mathf.Min(preferredWidth, right - bounds.xMin);
+                left = right - width;
+            }
+            float top = point.y - gap;
+            float bottom = bounds.yMin;
+            if (top - bottom < 32) { top = bounds.yMax; bottom = point.y + gap; }
+            NativeUi.Box(descriptionPopup, left - bounds.xMin, bounds.yMax - top, width, top - bottom);
+            float height = Mathf.Min(top - bottom, Mathf.Ceil(descriptionText.preferredHeight) + 10);
+            descriptionPopup.sizeDelta = new Vector2(width, height);
+            if (bottom > bounds.yMin) descriptionPopup.anchoredPosition = new Vector2(left - bounds.xMin, bottom + height - bounds.yMax);
+            descriptionPopup.gameObject.SetActive(true);
+        }
+
+        private void HideDescription()
+        { if (descriptionPopup != null) descriptionPopup.gameObject.SetActive(false); }
 
         private void SetHelp(string message, Color color)
         {

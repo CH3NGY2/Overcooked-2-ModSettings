@@ -95,6 +95,14 @@ public sealed partial class ModSettingsUnityTests
                 && toggle.GetComponentInChildren<T17Text>().text == translated, "boolean uses game's current-language ON/OFF translation");
         }
     }
+    private static RectTransform FindGroupHeading(NativePage page, string label)
+    {
+        foreach (Transform item in page.Right.Content)
+            if (item.name == "Category" && Caption(item) == label) return (RectTransform)item;
+        throw new InvalidOperationException("Missing group heading: " + label);
+    }
+    private static bool SelectedGroup(Transform groups, string label)
+    { return groups.Find("Group_" + label + "/SelectedMark").GetComponent<Image>().enabled; }
     private IEnumerator VerifyGroupNavigation(NativePage page)
     {
         ConfigFile config = new ConfigFile(Path.Combine(output, "group-navigation.cfg"), false);
@@ -120,16 +128,42 @@ public sealed partial class ModSettingsUnityTests
             float offset = scroll.content.anchoredPosition.y;
             Check(scroll.vertical && scroll.verticalScrollbar.isActiveAndEnabled && offset > 0 && back.anchoredPosition == backPosition
                 && page.Right.Content.Find("Setting_Group00_Enabled") != null, "wheel scrolls groups without moving Back or changing settings");
+            RectTransform tenthHeading = FindGroupHeading(page, "Group10");
+            float max = page.Right.Content.rect.height - page.Right.Viewport.rect.height;
+            float threshold = -tenthHeading.anchoredPosition.y + tenthHeading.rect.height - page.Right.Viewport.rect.height;
+            GameObject focusBefore = page.Domain.currentSelectedGameObject;
+            page.Right.Bar.value = 1 - (threshold - 10) / max; yield return null; yield return null;
+            Check(SelectedGroup(content, "Group09"), "a clipped next title does not activate its group");
+            ExecuteEvents.ExecuteHierarchy(page.Right.Viewport.gameObject, new PointerEventData(page.Domain)
+                { scrollDelta = new Vector2(0, -1) }, ExecuteEvents.scrollHandler);
+            yield return null; yield return null;
+            Check(SelectedGroup(content, "Group10") && page.Domain.currentSelectedGameObject == focusBefore
+                && Mathf.Abs(scroll.content.anchoredPosition.y - offset) < .1f, "a newly visible heading updates only the group marker");
+            ExecuteEvents.ExecuteHierarchy(page.Right.Viewport.gameObject, new PointerEventData(page.Domain)
+                { scrollDelta = new Vector2(0, 1) }, ExecuteEvents.scrollHandler);
+            yield return null; yield return null;
+            Check(SelectedGroup(content, "Group09"), "scrolling back above the heading threshold restores the previous group");
+
+            T17Button last = content.Find("Group_Group19").GetComponent<T17Button>();
+            Submit(last, page); yield return null; yield return null;
+            Check(SelectedGroup(content, "Group19") && Mathf.Abs(page.Right.Content.anchoredPosition.y - max) < .1f,
+                "the final short group stops at the natural bottom without padding the page");
             T17Button target = content.Find("Group_Group05").GetComponent<T17Button>();
+            Transform rightRow = page.Right.Content.Find("Setting_Group05_Enabled");
             Canvas.ForceUpdateCanvases(); ClickButton(page, target);
             yield return null; yield return null; yield return null;
-            Check(Mathf.Abs(scroll.content.anchoredPosition.y - offset) < .1f
-                && page.Right.Content.Find("Setting_Group05_Enabled") != null, "clicking a visible group does not recenter its list");
+            Rect titleAfterClick = BoundsIn(FindGroupHeading(page, "Group05"), page.Right.Viewport);
+            Check(Mathf.Abs(scroll.content.anchoredPosition.y - offset) < .1f && SelectedGroup(content, "Group05")
+                && Mathf.Abs(titleAfterClick.yMax - page.Right.Viewport.rect.yMax) < .1f
+                && page.Right.Content.Find("Setting_Group05_Enabled") == rightRow,
+                "click aligns the heading at the top without moving the left list or rebuilding settings");
+            Check(target.navigation.selectOnRight.transform.IsChildOf(rightRow)
+                && rightRow.Find("Toggle").GetComponent<T17Button>().navigation.selectOnLeft == target,
+                "directional navigation links the heading button and its own settings");
             File.WriteAllText(Path.Combine(output, "group-navigation.txt"), "back=" + back.rect + " group=" + ((RectTransform)target.transform).rect
                 + " list=" + scroll.viewport.rect + " right=" + page.Right.Viewport.rect + Environment.NewLine
                 + "MOD offset=" + saved + " group offset=" + offset);
             ScreenCapture.CaptureScreenshot(Path.Combine(output, "group-navigation.png")); yield return new WaitForEndOfFrame();
-            Transform rightRow = page.Right.Content.Find("Setting_Group05_Enabled");
             ModPin pin = content.Find("Group_Group06").GetComponent<ModPin>();
             Transform canvas = page.GetComponentInParent<Canvas>().transform;
             PointerClick(page.Domain, pin.gameObject, PointerEventData.InputButton.Right); yield return null;
@@ -163,7 +197,8 @@ public sealed partial class ModSettingsUnityTests
             yield return new WaitForSecondsRealtime(.2f);
             ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-back-to-mods.png")); yield return new WaitForEndOfFrame();
             ClickButton(page, mod.GetComponent<T17Button>()); yield return null; yield return null; yield return null;
-            Check(page.Right.Content.Find("Setting_Group05_Enabled") != null, "reentering a MOD restores its last selected group");
+            Check(SelectedGroup(content, "Group05") && Mathf.Abs(BoundsIn(FindGroupHeading(page, "Group05"), page.Right.Viewport).yMax
+                - page.Right.Viewport.rect.yMax) < .1f, "reentering a MOD restores its last group and right scroll");
             page.Cancel(); yield return null; yield return null;
             Check(page.gameObject.activeSelf && !view.gameObject.activeSelf && PageMemory.Selected == null
                 && page.Right.Content.Find("ChooseMod") != null, "cancel returns one level to the MOD list and clears settings");

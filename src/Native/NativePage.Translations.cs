@@ -4,7 +4,7 @@ namespace OC2ModSettings
 {
     internal sealed partial class NativePage
     {
-        private readonly Dictionary<T17Text, SettingRow> categoryLabels = new Dictionary<T17Text, SettingRow>();
+        private readonly List<KeyValuePair<T17Text, SettingRow>> categoryLabels = new List<KeyValuePair<T17Text, SettingRow>>();
         private int displayRevision;
 
         private bool RefreshDisplayText()

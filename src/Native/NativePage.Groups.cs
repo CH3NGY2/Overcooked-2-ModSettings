@@ -157,27 +157,85 @@ namespace OC2ModSettings
         private void SelectCategory(string category)
         {
             if (!GroupsOpen || rebuilding) return;
+            if (!string.IsNullOrEmpty(query))
+            {
+                query = string.Empty;
+                RebuildSettings(false);
+            }
+            int index = HeadingIndex(category);
+            if (index < 0) return;
+            // Do not let the delayed ScrollRect event replace the explicitly chosen group.
+            SetSettingsOffset(HeadingTop(index));
             ModMemory memory = PageMemory.For(active.Guid);
-            if (memory.Category == category && string.IsNullOrEmpty(query)) return;
-            query = string.Empty;
-            memory.Category = category; memory.Scroll = 0; memory.Focus = null; memory.Control = null;
-            BuildSettings(false, false);
+            memory.Scroll = trackedSettingsOffset;
+            SetCurrentGroup(memory, category);
+        }
+        private float trackedSettingsOffset;
+        private void SetSettingsOffset(float offset)
+        {
+            trackedSettingsOffset = Mathf.Clamp(offset, 0, Mathf.Max(0, Right.Content.rect.height - Right.Viewport.rect.height));
+            Right.Content.anchoredPosition = new Vector2(0, trackedSettingsOffset);
+        }
+        private int HeadingIndex(string category)
+        {
+            for (int i = 0; i < categoryLabels.Count; i++) if (GroupKey(categoryLabels[i].Value) == category) return i;
+            return -1;
+        }
+        private RectTransform Heading(int index) { return (RectTransform)categoryLabels[index].Key.transform.parent; }
+        private float HeadingTop(int index) { return -Heading(index).anchoredPosition.y; }
+        private float HeadingBottom(int index) { return HeadingTop(index) + Heading(index).rect.height; }
+        private void UpdateScrolledGroup(Vector2 ignored)
+        {
+            if (!ownedState || rebuilding || !GroupsOpen || !string.IsNullOrEmpty(query) || categoryLabels.Count == 0) return;
+            float offset = Right.Content.anchoredPosition.y;
+            if (Mathf.Abs(offset - trackedSettingsOffset) < .1f) return;
+            bool down = offset > trackedSettingsOffset;
+            trackedSettingsOffset = offset;
+            ModMemory memory = PageMemory.For(active.Guid);
+            int index = Mathf.Max(0, HeadingIndex(memory.Category));
+            float bottom = offset + Right.Viewport.rect.height;
+            if (down)
+                while (index + 1 < categoryLabels.Count && HeadingBottom(index + 1) <= bottom) index++;
+            else if (offset <= .1f) index = 0;
+            else
+                while (index > 0 && HeadingBottom(index) > bottom) index--;
+            SetCurrentGroup(memory, GroupKey(categoryLabels[index].Value));
+        }
+        private void SetCurrentGroup(ModMemory memory, string category)
+        {
+            if (memory.Category == category) return;
+            memory.Category = category;
+            foreach (T17Button group in groupButtons) group.GetComponent<ModPin>().Refresh();
         }
         private T17Button ActiveLeft()
         {
             if (!GroupsOpen) return ActiveTab() ?? (tabs.Count == 0 ? null : tabs[0]);
-            string selected = PageMemory.For(active.Guid).Category;
-            for (int i = 0; i < groups.Count; i++) if (GroupKey(groups[i]) == selected) return groupButtons[i];
-            return backToMods;
+            return GroupButton(PageMemory.For(active.Guid).Category) ?? backToMods;
+        }
+        private T17Button GroupButton(string category)
+        {
+            for (int i = 0; i < groups.Count; i++) if (GroupKey(groups[i]) == category) return groupButtons[i];
+            return null;
         }
         private T17Button GroupButtonAt(int index) { return groupList.Content.GetChild(index).GetComponent<T17Button>(); }
         private void WireGroupNavigation(Selectable right)
         {
+            Dictionary<string, Selectable> firstInGroup = new Dictionary<string, Selectable>();
+            foreach (EditorRow editor in editors)
+            {
+                string key = GroupKey(editor.Row);
+                if (editor.First != null && !firstInGroup.ContainsKey(key)) firstInGroup.Add(key, editor.First);
+            }
             backToMods.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = GroupButtonAt(0), selectOnRight = right };
             for (int i = 0; i < groupButtons.Count; i++)
-                GroupButtonAt(i).navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnRight = right,
+            {
+                T17Button button = GroupButtonAt(i);
+                Selectable first;
+                firstInGroup.TryGetValue(button.GetComponent<ModPin>().Category, out first);
+                button.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnRight = first ?? right,
                     selectOnUp = i > 0 ? GroupButtonAt(i - 1) : backToMods,
                     selectOnDown = i + 1 < groupButtons.Count ? GroupButtonAt(i + 1) : shortcutButton };
+            }
         }
     }
 }

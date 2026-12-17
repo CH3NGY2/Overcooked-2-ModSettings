@@ -237,7 +237,7 @@ namespace OC2ModSettings
             RebuildGroupNavigation();
             if (active == null)
             {
-                Right.Content.anchoredPosition = Vector2.zero;
+                SetSettingsOffset(0);
                 RectTransform prompt = NativeUi.Rect(Right.Content, "ChooseMod", Vector2.zero, Vector2.one);
                 float height = Right.Viewport.rect.height;
                 NativeUi.Box(prompt, 4, 0, width - 8, height);
@@ -246,40 +246,35 @@ namespace OC2ModSettings
                 Right.Height(height); yield break;
             }
             string category = null;
-            string selectedCategory = active == null ? null : PageMemory.For(active.Guid).Category;
-            if (active != null)
-                foreach (SettingRow row in active.Rows)
+            bool showHeadings = GroupsOpen || !string.IsNullOrEmpty(query);
+            foreach (SettingRow row in active.Rows)
+            {
+                if (!row.Matches(query, PageMemory.Advanced)) continue;
+                if (showHeadings && category != GroupKey(row))
                 {
-                    if (!row.Matches(query, PageMemory.Advanced)
-                        || (string.IsNullOrEmpty(query) && selectedCategory != null
-                            && (row.Metadata.Category ?? string.Empty) != selectedCategory)) continue;
-                    string rowCategory = row.Metadata.Category ?? string.Empty;
-                    if (category != rowCategory)
-                    {
-                        category = rowCategory;
-                        if (editors.Count > 0) y += 18;
-                        if (!string.IsNullOrEmpty(query))
-                        {
-                            RectTransform header = NativeUi.Rect(Right.Content, "Category", Vector2.zero, Vector2.one);
-                            NativeUi.Box(header, 4, y, width - 8, 32);
-                            NativeUi.Backer(header, Palette.Category).raycastTarget = false;
-                            T17Text label = NativeUi.Text(BodyTextTemplate, header, "Label", row.DisplayCategory, 20);
-                            categoryLabels.Add(label, row); label.alignment = TextAnchor.MiddleCenter; label.color = Color.white;
-                            y += 36;
-                        }
-                    }
-                    EditorRow editor = EditorRow.Create(this, row, width - 32);
-                    NativeUi.Box(editor.Root, 16, y, width - 32, editor.Height); y += editor.Height + 4;
-                    editors.Add(editor);
-                    if (distribute && budget.ElapsedMilliseconds >= 4)
-                    { yield return null; budget.Reset(); budget.Start(); }
+                    category = GroupKey(row);
+                    if (editors.Count > 0) y += 18;
+                    RectTransform header = NativeUi.Rect(Right.Content, "Category", Vector2.zero, Vector2.one);
+                    NativeUi.Box(header, 4, y, width - 8, 32);
+                    NativeUi.Backer(header, Palette.Category).raycastTarget = false;
+                    T17Text label = NativeUi.Text(BodyTextTemplate, header, "Label", row.DisplayCategory, 20);
+                    categoryLabels.Add(new KeyValuePair<T17Text, SettingRow>(label, row));
+                    label.alignment = TextAnchor.MiddleCenter; label.color = Color.white;
+                    y += 36;
                 }
+                EditorRow editor = EditorRow.Create(this, row, width - 32);
+                NativeUi.Box(editor.Root, 16, y, width - 32, editor.Height); y += editor.Height + 4;
+                editors.Add(editor);
+                if (distribute && budget.ElapsedMilliseconds >= 4)
+                { yield return null; budget.Reset(); budget.Start(); }
+            }
             if (editors.Count == 0)
             {
                 RectTransform empty = NativeUi.Rect(Right.Content, "Empty", Vector2.zero, Vector2.one);
                 NativeUi.Box(empty, 4, y, width - 8, 58); NativeUi.Text(TextTemplate, empty, "Label", Texts.Empty, 24); y += 64;
             }
             Right.Height(y);
+            SetSettingsOffset(string.IsNullOrEmpty(query) ? PageMemory.For(active.Guid).Scroll : 0);
         }
         private void OpenSettingsMenu()
         {
@@ -376,13 +371,16 @@ namespace OC2ModSettings
             Navigation closeNav = close.navigation; closeNav.selectOnLeft = settingsButton; closeNav.selectOnUp = null;
             closeNav.selectOnDown = firstSetting; close.navigation = closeNav;
             foreach (EditorRow row in editors)
+            {
+                T17Button left = (GroupsOpen ? GroupButton(GroupKey(row.Row)) : null) ?? current;
                 for (int i = 0; i < row.Controls.Count; i++)
                 {
                     Selectable control = row.Controls[i]; Navigation n = control.navigation;
                     if (!(control is UnityEngine.UI.Slider))
-                    { n.selectOnLeft = i > 0 ? row.Controls[i - 1] : current; n.selectOnRight = i + 1 < row.Controls.Count ? row.Controls[i + 1] : null; }
+                    { n.selectOnLeft = i > 0 ? row.Controls[i - 1] : left; n.selectOnRight = i + 1 < row.Controls.Count ? row.Controls[i + 1] : null; }
                     control.navigation = n;
                 }
+            }
         }
         internal void ResizeRow(EditorRow row, float height)
         {
@@ -401,7 +399,7 @@ namespace OC2ModSettings
             // result, do not restore the old scroll or steal selection on this later frame.
             if (preserveSearch && (Domain == null || !search.IsEditing || Domain.currentSelectedGameObject != search.gameObject)) yield break;
             ModMemory memory = active == null ? null : PageMemory.For(active.Guid);
-            Right.Content.anchoredPosition = new Vector2(0, memory == null ? 0 : Mathf.Clamp(memory.Scroll, 0, Mathf.Max(0, Right.Content.rect.height - Right.Viewport.rect.height)));
+            SetSettingsOffset(memory == null || !string.IsNullOrEmpty(query) ? 0 : memory.Scroll);
             if (preserveSearch) yield break;
             if (Overlay.IsOpen || IsRecordingToggleKey || (!focusRight && Domain != null && Domain.currentSelectedGameObject == shortcutButton.gameObject)) yield break;
             Selectable target = null;

@@ -96,6 +96,7 @@ namespace OC2ModSettings
             BuildGroupNavigation(area, leftMax);
             Right = new ScrollColumn(area, "Settings", new Vector2(.30f, 0), Vector2.one);
             Left.AddScrollbar(ScrollbarTemplate, Palette.Normal); Right.AddScrollbar(ScrollbarTemplate, Palette.Normal);
+            Right.Scroll.onValueChanged.AddListener(UpdateScrolledGroup);
             search = NativeTextInput.Create(this, body, "Search", query, Texts.Search);
             search.Changed = delegate(string value)
             { Remember(); query = value; BuildSettings(false, true); return true; };

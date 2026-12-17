@@ -28,6 +28,17 @@ using OC2ModSettings.SDK;
 
 `BepInDependency` 放在自己的 `BaseUnityPlugin` 类上。[完整消费者](../examples/ConsumerPlugin.cs)演示一次注册翻译、独立动作、行旁按钮、原生 Renderer 和退出释放；其代码无需服务 DLL 引用即可编译。改命名空间不会影响 Attributes 识别，但必须保留类型名 `ModSettingsAttributes`、公共实例字段名称及类型；使用混淆器时应保留这些成员。
 
+## 与设置页协调输入
+
+在 Unity 主线程接入，可选能力不存在时保留原行为。回调立即给出当前状态，其后推送变化：
+
+```csharp
+if (client.Connect() && client.SupportsInputYield)
+    inputYieldLease = client.SubscribeInputYield(value => yieldToModSettings = value);
+```
+
+在各输入入口检查 `yieldToModSettings`，为真时暂停自己的快捷键、鼠标和取消操作；不要关闭现有面板或禁用设置页自身的输入域。普通关闭帧仍为真，收到 `false` 后再恢复自己仍开着的面板；卸载时释放 `inputYieldLease`。完整语义见[面板输入协作](../docs/api-v1.md#面板输入协作)。
+
 ## 让 MOD 文案跟随游戏语言
 
 **新接入或更新 ModSettings 多语言的 MOD，必须向 `RegisterTranslations` 一次传入游戏支持的全部 12 种语言。** 外层字典是语言代码，内层是该语言的字段键 → 译文；字段键由 `ModSettingsTranslations` 生成。代码为 `en`、`fr`、`it`、`de`、`es`、`ru`、`pt-BR`、`pl`、`zh-CN`、`ja`、`ko`、`zh-TW`。ModSettings 读取游戏语言并选择显示文本；消费 MOD 不先挑语言、不按语种分别注册，也不在换语后重新注册、重写元数据或调用 `Refresh()`。

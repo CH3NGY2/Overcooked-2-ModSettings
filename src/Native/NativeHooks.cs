@@ -41,9 +41,11 @@ namespace OC2ModSettings
         {
             try
             {
-                NativePage page = ModSettingsPlugin.Instance == null ? null : ModSettingsPlugin.Instance.ActivePage;
-                if (page == null) return true;
-                page.Cancel(); return false;
+                ModSettingsPlugin plugin = ModSettingsPlugin.Instance;
+                if (plugin == null || !plugin.ShouldYieldInputV1()) return true;
+                NativePage page = plugin.ActivePage;
+                if (page != null) page.Cancel();
+                return false;
             }
             catch (Exception error) { ModSettingsPlugin.Instance.Report("ClientLobbyFlowController.ShowLeaveDialog Prefix", error); return false; }
         }
@@ -53,9 +55,11 @@ namespace OC2ModSettings
         {
             try
             {
-                NativePage page = ModSettingsPlugin.Instance == null ? null : ModSettingsPlugin.Instance.ActivePage;
-                if (page == null) return true;
-                page.Cancel(); return false;
+                ModSettingsPlugin plugin = ModSettingsPlugin.Instance;
+                if (plugin == null || !plugin.ShouldYieldInputV1()) return true;
+                NativePage page = plugin.ActivePage;
+                if (page != null) page.Cancel();
+                return false;
             }
             catch (Exception error) { ModSettingsPlugin.Instance.Report("InGameRootMenu.DoNavigateOnUICancel Prefix", error); return false; }
         }

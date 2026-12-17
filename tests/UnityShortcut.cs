@@ -61,6 +61,7 @@ public sealed partial class ModSettingsUnityTests
         Check(native.IsDisabled() && !blocked.IsReleased(), "closing global page preserves another native input lease");
         native.ReleaseSuppressor(blocked);
         IEnumerator global = VerifyGlobalOverlay(root); while (global.MoveNext()) yield return global.Current;
+        IEnumerator inputYield = VerifyInputYield(); while (inputYield.MoveNext()) yield return inputYield.Current;
     }
     private IEnumerator VerifyShortcutScenes()
     {

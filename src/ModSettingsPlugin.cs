@@ -22,6 +22,7 @@ namespace OC2ModSettings
         private Harmony harmony;
         private NativeEntry entry;
         private NativeShortcut shortcut;
+        internal InputYield InputYield { get; private set; }
         internal NativePage ActivePage { get { return shortcut == null ? null : shortcut.ActivePage; } }
         internal void OpenSettings() { if (shortcut != null) shortcut.Open(); }
         internal void Track(T17EventSystem domain) { if (shortcut != null) shortcut.Track(domain); }
@@ -30,6 +31,12 @@ namespace OC2ModSettings
         public int GetApiVersionV1() { return 1; }
         public string GetVersionV1() { return Version; }
         public string GetStatusV1() { return available ? "ready" : "unavailable"; }
+        public bool ShouldYieldInputV1() { return InputYield != null && InputYield.Active; }
+        public IDisposable SubscribeInputYieldV1(Action<bool> callback)
+        {
+            if (!available) throw new InvalidOperationException("MOD Settings is unavailable.");
+            return InputYield.Subscribe(callback);
+        }
         public IDisposable RegisterConfigV1(string ownerGuid, string displayName, string description, ConfigFile config)
         {
             if (string.IsNullOrEmpty(ownerGuid) || config == null) throw new ArgumentException("Owner GUID and ConfigFile are required.");
@@ -64,6 +71,7 @@ namespace OC2ModSettings
             {
                 Catalog.Translations.LoadFiles(Path.Combine(Paths.BepInExRootPath, "translate"), warning => Logger.LogWarning(warning));
                 Pins = new PinnedMods(Config);
+                InputYield = new InputYield(error => Report("Input yield callback", error));
                 harmony = new Harmony(Guid);
                 NativeHooks.Install(harmony);
                 entry = new NativeEntry(this);
@@ -84,12 +92,15 @@ namespace OC2ModSettings
         {
             if (entry != null) entry.Tick();
             if (shortcut != null) shortcut.Tick(shortcut.Pressed);
+            if (InputYield != null) InputYield.Tick(Time.frameCount);
         }
+        internal void WarnInput(string message) { Logger.LogWarning("[InputYield] " + message); }
         internal void Report(string target, Exception error) { Logger.LogError(target + "\n" + error); }
         private void OnDestroy()
         {
             available = false;
-            if (shortcut != null) shortcut.Dispose();
+            try { if (shortcut != null) shortcut.Dispose(); }
+            finally { if (InputYield != null) InputYield.Dispose(); }
             if (entry != null) entry.Dispose();
             NativePageTemplate.Dispose();
             Catalog.Dispose();

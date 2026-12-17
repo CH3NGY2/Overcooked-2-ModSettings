@@ -40,6 +40,10 @@ namespace OC2ModSettings.SDK
             }
             return method;
         }
+        public bool SupportsInputYield { get { return Find("ShouldYieldInputV1") != null && Find("SubscribeInputYieldV1") != null; } }
+        public bool ShouldYieldInput() { return (bool)Call("ShouldYieldInputV1"); }
+        public IDisposable SubscribeInputYield(Action<bool> callback)
+        { return (IDisposable)Call("SubscribeInputYieldV1", callback); }
         public bool SupportsActions { get { return Find("RegisterActionV1") != null; } }
         public IDisposable Action(string ownerGuid, string actionId, IDictionary<string, object> descriptor)
         { return (IDisposable)Call("RegisterActionV1", ownerGuid, actionId, descriptor); }

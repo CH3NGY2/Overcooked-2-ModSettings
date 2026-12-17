@@ -104,6 +104,7 @@ internal static partial class CoreTests
             VerifyTranslationFiles(root);
             VerifyTranslations(root);
             VerifyShortcutConflicts(root);
+            VerifyInputYield();
             Console.WriteLine("PASS: " + assertions + " core assertions"); return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }

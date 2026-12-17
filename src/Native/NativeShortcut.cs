@@ -95,6 +95,7 @@ namespace OC2ModSettings
             }
         }
         internal void ConsumeCurrentFrame() { handledFrame = Time.frameCount; }
+        internal void SetInputOwner(bool open) { plugin.InputYield.SetPageOpen(open, Time.frameCount); }
         // HUD Customizer filters this bool by reflection while its editor owns input.
         internal void Tick(bool pressed)
         {

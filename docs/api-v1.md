@@ -39,8 +39,21 @@ BepInEx 选择最高公共版本，同版本候选必须拥有相同实现；升
 | `RegisterRendererV1(ConfigEntryBase entry, IDictionary<string,object> protocol)` | `IDisposable`，注册原生控件工厂 |
 | `RegisterActionV1(string ownerGuid, string actionId, IDictionary<string,object> descriptor)` | `IDisposable`，注册独立动作或配置项旁按钮；可选能力，消费者应探测此方法 |
 | `RefreshV1()` | 使目录和编辑器重建，读取当前内存配置，不做磁盘 Reload |
+| `ShouldYieldInputV1()` | `bool`，其他面板是否应让出输入；可选能力 |
+| `SubscribeInputYieldV1(Action<bool> callback)` | `IDisposable`，立即推送当前状态，随后只通知变化；可选能力 |
 
 注册表并发安全；注册/释放只标记变化，UI 在 Unity 主线程更新。消费者的 Unity 控件/委托必须在主线程操作。元数据和协议字典在注册时复制；需更新时重新注册。相同键后注册替换旧注册；旧租约释放不能删除新注册。当前租约释放后恢复没有该类型覆盖时的行为，不恢复更早已被替换的注册。插件结束时释放自己的租约。
+
+## 面板输入协作
+
+消费方软依赖公共 GUID，通过源码 SDK `Connect()` 和 `SupportsInputYield` 探测实际当选的实现。`GetStatusV1()` 不是输入归属，不能代替这两个方法。旧实现没有该能力时，保留消费方原有兼容行为。
+
+- 在 Unity 主线程调用 `SubscribeInputYieldV1(Action<bool>)`，并在卸载时 `Dispose()`。SDK 对应 `SubscribeInputYield`。首次回调在订阅返回前同步执行，随后只在状态变化时通知；单个监听器报错不会阻断页面或其他监听器。
+- `true`：设置页进入打开流程时立即通知。即使设置输入域被禁用，或正在编辑、改键、显示子弹层，也保持 `true`。消费方只暂停自己的快捷键、鼠标交互、Esc／手柄取消及置顶操作，不关闭已有面板、不清空草稿，不修改设置页输入域。
+- 普通关闭时整个关闭帧仍为 `true`；最早在下一帧的服务 `Update` 通知 `false`。若在通知前已重开，则不短暂恢复。提供端卸载时会最终释放订阅；回调只更新本 MOD 的屏蔽／恢复状态，不在回调里执行当前帧输入。
+- `ShouldYieldInputV1()`（SDK `ShouldYieldInput()`）返回同一状态；正常运行不必每帧反射查询。未接入的 MOD 不会被此 API 强制拦截。
+
+日志前缀为 `[InputYield]`：设置页输入域意外被禁用时记录一次；若现有取消轮询实际读到 Esc／UICancel 却因禁用跳过，则另记来源和帧号。日志不判定禁用者，也不添加全局取消兜底。
 
 ## MOD 名称
 

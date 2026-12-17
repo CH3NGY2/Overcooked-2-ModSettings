@@ -38,7 +38,7 @@ namespace OC2ModSettings
         private GlobalSettingsHost host;
         private GamepadUser cachedUser;
         private ILogicalButton cancelButton;
-        private bool inputDirty;
+        private bool inputDirty, warnedDisabledDomain;
         private bool ownedState;
         private int cancelHandledFrame = -2;
 
@@ -139,6 +139,7 @@ namespace OC2ModSettings
             m_CurrentGamepadUser = cachedUser;
             try
             {
+                Shortcut.SetInputOwner(true);
                 RefreshInputBindings();
                 outsideDismiss.Initialize(transform.Find("SettingsBody") as RectTransform, Domain,
                     delegate { Hide(true, false); }, delegate { return !Overlay.IsOpen; }, ContainsPanel);
@@ -190,6 +191,8 @@ namespace OC2ModSettings
         private void ReleaseOwnedState()
         {
             if (!ownedState) return; ownedState = false;
+            Shortcut.SetInputOwner(false);
+            warnedDisabledDomain = false;
             StopContentBuild();
             if (pinMenu != null) pinMenu.Close();
             if (settingsMenu != null) settingsMenu.Close();
@@ -208,7 +211,21 @@ namespace OC2ModSettings
             if (inputDirty) RefreshInputBindings();
             bool keyboardCancel = Input.GetKeyUp(KeyCode.Escape);
             bool mappedCancel = cancelButton != null && cancelButton.JustReleased();
-            if (ownedState && !Domain.IsDisabled() && (keyboardCancel || mappedCancel)) Cancel();
+            if (ownedState)
+            {
+                bool disabled = Domain.IsDisabled();
+                bool blocked = disabled && !IsRecordingToggleKey && !Overlay.IsCapturingKey
+                    && (inlineKeyCapture == null || !inlineKeyCapture.isActiveAndEnabled);
+                if (blocked && !warnedDisabledDomain)
+                    ModSettingsPlugin.Instance.WarnInput("Settings is open but its input domain is disabled (frame " + Time.frameCount + ").");
+                warnedDisabledDomain = blocked;
+                if (keyboardCancel || mappedCancel)
+                {
+                    if (!disabled) Cancel();
+                    else if (blocked) ModSettingsPlugin.Instance.WarnInput("Cancel ignored while settings input domain is disabled: "
+                        + (keyboardCancel ? "Esc" : "UICancel") + " (frame " + Time.frameCount + ").");
+                }
+            }
             if (ownedState && !Overlay.IsOpen && pinMenu == null && settingsMenu == null && (Input.GetKeyDown(KeyCode.Menu)
                 || (Input.GetKeyDown(KeyCode.F10) && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)))))
             {

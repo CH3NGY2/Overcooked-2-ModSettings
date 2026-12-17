@@ -19,6 +19,7 @@ namespace OC2ModSettings
         private Func<string> localizedTitle;
         private readonly List<T17Button> buttons = new List<T17Button>();
         internal bool IsOpen { get { return panel != null; } }
+        internal bool IsCapturingKey { get { return capture != null && capture.isActiveAndEnabled; } }
         internal Transform Root { get { return panel == null ? null : panel.transform; } }
         internal NativeOverlay(NativePage owner, Transform body) { page = owner; parent = body; }
         internal void Choose(string title, string[] values, Action<int> selected)

@@ -13,7 +13,7 @@
   <ItemGroup><Compile Include="UnityTests.cs" /><Compile Include="UnityFixtures.cs" /><Compile Include="UnityInteractions.cs" /><Compile Include="UnityTypeEditors.cs" /><Compile Include="UnityLifecycle.cs" /><Compile Include="UnityLayout.cs" /><Compile Include="UnityScrollbars.cs" /></ItemGroup>
   <ItemGroup><Reference Include="UnityEngine.ScreenCaptureModule"><HintPath>$(Managed)\UnityEngine.ScreenCaptureModule.dll</HintPath><Private>false</Private></Reference></ItemGroup>
   <ItemGroup><Compile Include="UnityPins.cs" /></ItemGroup>
-  <ItemGroup><Compile Include="UnityShortcut.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="UnityShortcut.cs" /><Compile Include="UnityInputYield.cs" /></ItemGroup>
   <ItemGroup><Compile Include="UnityOverlay.cs" /></ItemGroup>
   <ItemGroup><Compile Include="UnityImmediateEditing.cs" /></ItemGroup>
   <ItemGroup><Compile Include="UnityKeyEditors.cs" /></ItemGroup>

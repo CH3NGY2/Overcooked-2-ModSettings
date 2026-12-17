@@ -324,7 +324,7 @@ namespace OC2ModSettings
                 tab.SetEventSystem(Domain);
             }
             strip.sizeDelta = new Vector2(x, 42);
-            CategoryTabScroll scroll = viewport.GetComponent<CategoryTabScroll>();
+            viewport.GetComponent<CategoryTabScroll>().ClampPosition();
             if (selected == null || !groups.Exists(delegate(SettingRow row) { return (row.Metadata.Category ?? string.Empty) == selected; }))
                 PageMemory.For(active.Guid).Category = selected = groups[0].Metadata.Category ?? string.Empty;
             for (int i = 0; i < groups.Count; i++)
@@ -333,7 +333,6 @@ namespace OC2ModSettings
                 categoryButtons[i].GetComponent<CategoryTabHighlight>().SetSelected(current);
                 foreach (T17Text text in categoryButtons[i].GetComponentsInChildren<T17Text>(true)) text.color = Color.white;
             }
-            scroll.Center(categoryButtons[groups.FindIndex(delegate(SettingRow row) { return (row.Metadata.Category ?? string.Empty) == selected; })].GetComponent<RectTransform>());
         }
         private void SelectCategory(string category)
         {

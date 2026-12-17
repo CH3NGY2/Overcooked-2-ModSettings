@@ -12,11 +12,7 @@ namespace OC2ModSettings
             Move(strip.anchoredPosition.x + data.scrollDelta.y * 120 - data.scrollDelta.x * 120);
             data.Use();
         }
-        internal void Center(RectTransform tab)
-        {
-            if (tab == null || viewport == null || strip == null) return;
-            Move(viewport.rect.width * .5f - tab.anchoredPosition.x - tab.rect.width * .5f);
-        }
+        internal void ClampPosition() { Move(strip.anchoredPosition.x); }
         private void Move(float x)
         { strip.anchoredPosition = new Vector2(Mathf.Clamp(x, Mathf.Min(0, viewport.rect.width - strip.rect.width), 0), 0); }
     }

@@ -54,16 +54,24 @@ public sealed partial class ModSettingsUnityTests
         T17Button otherGroup = groupTabs.Find("Viewport/Strip/Group_ZZOther").GetComponent<T17Button>();
         RectTransform viewport = (RectTransform)groupTabs.Find("Viewport");
         RectTransform strip = (RectTransform)viewport.Find("Strip");
-        viewport.offsetMax = new Vector2(180 - ((RectTransform)groupTabs).rect.width, 0);
-        ExecuteEvents.ExecuteHierarchy(otherGroup.gameObject, new PointerEventData(page.Domain) { scrollDelta = new Vector2(0, -1) }, ExecuteEvents.scrollHandler);
-        Check(strip.anchoredPosition.x < 0 && page.Right.Content.Find("Setting_Types_boolean") != null,
+        RectTransform otherRect = (RectTransform)otherGroup.transform;
+        float tabCenter = otherRect.anchoredPosition.x + otherRect.rect.width * .5f;
+        viewport.offsetMax = new Vector2(tabCenter - ((RectTransform)groupTabs).rect.width, 0);
+        ExecuteEvents.ExecuteHierarchy(otherGroup.gameObject, new PointerEventData(page.Domain)
+            { scrollDelta = new Vector2(0, -otherRect.rect.width / 480f) }, ExecuteEvents.scrollHandler);
+        float scrolledX = strip.anchoredPosition.x;
+        Check(scrolledX < 0 && page.Right.Content.Find("Setting_Types_boolean") != null,
             "wheel moves an overflowing tab strip without switching the displayed category");
-        viewport.offsetMax = Vector2.zero;
-        ExecuteEvents.Execute(otherGroup.gameObject, new BaseEventData(page.Domain), ExecuteEvents.submitHandler);
+        Canvas.ForceUpdateCanvases();
+        ClickButton(page, otherGroup);
         Check(page.Right.Content.Find("Setting_ZZOther_grouped") != null && page.Right.Content.Find("Setting_Types_boolean") == null,
             "clicking a group tab switches the displayed settings");
         Check(otherGroup != null && otherGroup.isActiveAndEnabled && strip == groupTabs.Find("Viewport/Strip"),
-            "native submit keeps the original group button and strip alive through the click callback");
+            "native click keeps the original group button and strip alive through the callback");
+        float clickedX = strip.anchoredPosition.x;
+        Check(Mathf.Abs(clickedX - scrolledX) < .1f,
+            "clicking a tab keeps the strip at its wheel position: " + scrolledX + " -> " + clickedX);
+        viewport.offsetMax = Vector2.zero;
         CategoryTabHighlight selectedTab = otherGroup.GetComponent<CategoryTabHighlight>();
         Check(selectedTab != null && selectedTab.transform.Find("ActiveFill") != null
             && selectedTab.transform.Find("ActiveMarker") != null

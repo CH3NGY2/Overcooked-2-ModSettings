@@ -132,17 +132,27 @@ namespace OC2ModSettings
         private void BackToMods()
         {
             if (!GroupsOpen || rebuilding) return;
-            groupsRequestedFor = null; SetGroupView(false); WireNavigation(); FocusTab(); RestoreModsScroll();
-            StartCoroutine(RestoreModFocus());
+            T17Button previousMod = ActiveTab();
+            Remember();
+            active = null; PageMemory.Selected = null; query = string.Empty;
+            RebuildSettings(false);
+            FocusReturnedMod(previousMod);
+            StartCoroutine(RestoreModFocus(previousMod));
         }
-        private System.Collections.IEnumerator RestoreModFocus()
+        private void FocusReturnedMod(T17Button previousMod)
+        {
+            onRight = false;
+            Domain.SetSelectedGameObject((previousMod ?? shortcutButton).gameObject);
+            RestoreModsScroll();
+        }
+        private System.Collections.IEnumerator RestoreModFocus(T17Button previousMod)
         {
             // Native pointer dispatch can keep the outgoing selection until the current event ends.
             yield return null;
             if (!ownedState || GroupsOpen) yield break;
             GameObject selected = Domain.currentSelectedGameObject;
             if (selected != null && selected.activeInHierarchy) yield break;
-            Domain.ForceDeselectSelectionObject(); FocusTab(); RestoreModsScroll();
+            Domain.ForceDeselectSelectionObject(); FocusReturnedMod(previousMod);
         }
         private void SelectCategory(string category)
         {

@@ -54,6 +54,7 @@ public sealed partial class ModSettingsUnityTests
                 (top ? "top" : "bottom") + " outside click closes the page and releases its input");
         }
         Shortcut.Open(); yield return new WaitForSecondsRealtime(.35f);
+        OpenMod(page, "fixture.00"); yield return null; yield return null; yield return null;
         T17Button close = page.transform.Find("SettingsBody/CloseModSettings").GetComponent<T17Button>();
         CheckRaycast(close, page.Domain, "header close button has a real reachable hit target");
         NativeTextInput search = page.transform.Find("SettingsBody/Search").GetComponent<NativeTextInput>();

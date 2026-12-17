@@ -209,7 +209,6 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
             && page.transform.Find("SettingsBody/Search").GetComponent<NativeTextInput>().IsInteractable(),
             "explicit activation enters the MOD's groups and enables settings search");
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-group-header.png")); yield return new WaitForEndOfFrame();
-        ShowModList(page); yield return new WaitForSecondsRealtime(.2f);
         Check(page.Right.Content.Find("Setting_Types_boolean") != null, "active MOD right column contains boolean");
         Check(page.Right.Content.Find("Setting_Types_decimal") != null, "active MOD includes decimal exact input");
         CheckRaycast(page.Right.Content.Find("Setting_Types_boolean/Toggle").GetComponent<T17Button>(), page.Domain, "setting toggle is topmost selectable");

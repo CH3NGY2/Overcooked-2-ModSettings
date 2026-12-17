@@ -146,6 +146,7 @@ public sealed partial class ModSettingsUnityTests
         press = ShortcutPress(); while (press.MoveNext()) yield return press.Current;
         yield return new WaitForSecondsRealtime(.3f);
         page = Shortcut.ActivePage;
+        OpenMod(page, "fixture.00"); yield return null;
         Submit(page.Right.Content.Find("Setting_Types_shortcut/Capture"), page); yield return null;
         T17EventSystem domain = page.Domain;
         press = ShortcutPress(); while (press.MoveNext()) yield return press.Current;

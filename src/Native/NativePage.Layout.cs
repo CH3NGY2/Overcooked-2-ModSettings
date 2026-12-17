@@ -146,11 +146,15 @@ namespace OC2ModSettings
         }
         private void BuildSettings(bool focusRight, bool preserveSearch)
         {
+            RebuildSettings(preserveSearch);
+            StartCoroutine(RestoreLayout(focusRight, true, preserveSearch));
+        }
+        private void RebuildSettings(bool preserveSearch)
+        {
             StopContentBuild(); StopAllCoroutines();
             IEnumerator build = PopulateSettings(false, preserveSearch);
             while (build.MoveNext()) { }
             contentBuilt = true;
-            StartCoroutine(RestoreLayout(focusRight, true, preserveSearch));
         }
         private IEnumerator LoadSettings()
         {
@@ -233,6 +237,7 @@ namespace OC2ModSettings
             RebuildGroupNavigation();
             if (active == null)
             {
+                Right.Content.anchoredPosition = Vector2.zero;
                 RectTransform prompt = NativeUi.Rect(Right.Content, "ChooseMod", Vector2.zero, Vector2.one);
                 float height = Right.Viewport.rect.height;
                 NativeUi.Box(prompt, 4, 0, width - 8, height);

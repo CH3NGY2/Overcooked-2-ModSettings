@@ -100,13 +100,15 @@ public sealed partial class ModSettingsUnityTests
     private IEnumerator VerifyPins(NativePage page)
     {
         if (fixtureCount < 2) yield break;
-        string guid = "fixture." + (fixtureCount - 1).ToString("D2");
+        OpenMod(page, "fixture.01"); yield return null; yield return null; yield return null;
+        const string activeSetting = "Setting_General_Enabled";
+        string guid = "fixture." + (fixtureCount == 2 ? 0 : fixtureCount - 1).ToString("D2");
         T17Button candidate = page.Left.Content.Find("Mod_" + guid).GetComponent<T17Button>();
         ModPin row = candidate.GetComponent<ModPin>();
         string[] originalOrder = new string[page.Left.Content.childCount];
         for (int i = 0; i < originalOrder.Length; i++) originalOrder[i] = page.Left.Content.GetChild(i).name;
         float right = page.Right.Content.anchoredPosition.y;
-        Transform activeRow = page.Right.Content.Find("Setting_Types_boolean");
+        Transform activeRow = page.Right.Content.Find(activeSetting);
         Transform fixedRow = page.Left.Content.Find("Mod_" + PinnedMods.FixedFirstGuid);
         if (fixedRow != null)
         {
@@ -124,7 +126,7 @@ public sealed partial class ModSettingsUnityTests
 
         if (row.IsPinned) page.TogglePin(guid);
         page.Left.Reveal(candidate.GetComponent<RectTransform>());
-        T17Button activeTab = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>();
+        T17Button activeTab = page.Left.Content.Find("Mod_fixture.01").GetComponent<T17Button>();
         page.Domain.SetSelectedGameObject(activeTab.gameObject); yield return null; yield return null;
         Color actualBackground = activeTab.GetComponent<Image>().color, expectedBackground = page.Palette.Selected;
         Check(Mathf.Abs(actualBackground.r - expectedBackground.r) < .01f
@@ -154,7 +156,7 @@ public sealed partial class ModSettingsUnityTests
         Transform menu = canvas.transform.Find("ModPinContextMenu");
         Check(menu != null && menu.Find("Menu/TogglePin").GetComponentInChildren<T17Text>().text == Texts.Pin,
             "right-click opens a localized Pin action without activating the row");
-        Check(activeRow != null && page.Right.Content.Find("Setting_Types_boolean") == activeRow,
+        Check(activeRow != null && page.Right.Content.Find(activeSetting) == activeRow,
             "opening the pin menu does not activate another MOD");
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "pin-context-unpinned.png"));
         yield return new WaitForEndOfFrame(); yield return null;
@@ -165,7 +167,7 @@ public sealed partial class ModSettingsUnityTests
         yield return null; yield return null;
         Check(row.IsPinned && ModDisplayTabOrderIsStable(page, ModSettingsPlugin.Instance.Pins),
             "choosing Pin moves the owner into the GUID-sorted pinned group");
-        Check(activeRow != null && page.Right.Content.Find("Setting_Types_boolean") == activeRow,
+        Check(activeRow != null && page.Right.Content.Find(activeSetting) == activeRow,
             "pinning a different MOD does not activate it");
         float maximumLeftScroll = Mathf.Max(0, page.Left.Content.rect.height - page.Left.Viewport.rect.height);
         Check(page.Left.Content.anchoredPosition.y >= 0 && page.Left.Content.anchoredPosition.y <= maximumLeftScroll + 1

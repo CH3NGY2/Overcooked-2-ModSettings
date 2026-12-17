@@ -27,13 +27,13 @@ public sealed partial class ModSettingsUnityTests
         ShowModList(page);
         T17Button first = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>();
         T17Button second = page.Left.Content.Find("Mod_fixture.01").GetComponent<T17Button>();
-        page.Domain.SetSelectedGameObject(second.gameObject); yield return null; yield return null;
-        ExecuteEvents.Execute(second.gameObject, new PointerEventData(page.Domain), ExecuteEvents.pointerEnterHandler);
-        Check(page.Right.Content.Find("Setting_Types_boolean") != null, "focus and hover do not activate another MOD");
-        ShowModList(page); Submit(second, page); yield return null; yield return null;
+        Submit(second, page); yield return null; yield return null;
         Check(page.Right.Content.Find("Setting_General_Enabled") != null && !GroupView(page).gameObject.activeSelf
             && page.Left.Scroll.gameObject.activeSelf, "explicit confirmation opens single-group settings without replacing MOD list");
-        ShowModList(page); Submit(first, page); yield return null; yield return null; yield return null;
+        page.Domain.SetSelectedGameObject(first.gameObject); yield return null; yield return null;
+        ExecuteEvents.Execute(first.gameObject, new PointerEventData(page.Domain), ExecuteEvents.pointerEnterHandler);
+        Check(page.Right.Content.Find("Setting_General_Enabled") != null, "focus and hover do not activate another MOD");
+        Submit(first, page); yield return null; yield return null; yield return null;
         NativeTextInput input = page.Right.Content.Find("Setting_Types_string").GetComponentInChildren<NativeTextInput>();
         input.Begin(); input.ChangeText("saved on change");
         Check((string)fixture["Types", "string"].BoxedValue == "saved on change" && input.IsEditing,

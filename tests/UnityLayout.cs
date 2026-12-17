@@ -72,7 +72,7 @@ public sealed partial class ModSettingsUnityTests
         Submit(other, page);
         Check(page.Right.Content.Find("Setting_ZZOther_grouped") != null && groups.Find("Group_ZZOther") == other.transform
             && other.transform.Find("SelectedMark").GetComponent<Image>().enabled, "click selects a group in place");
-        Submit(types, page); ShowModList(page);
+        Submit(types, page);
         string[] inline = { "boolean", "byte", "string", "range", "choice", "shortcut", "enum" };
         foreach (string key in inline)
         {
@@ -152,17 +152,24 @@ public sealed partial class ModSettingsUnityTests
             ClickButton(page, back.GetComponent<T17Button>()); yield return null; yield return null;
             GameObject focused = page.Domain.currentSelectedGameObject;
             float restored = page.Left.Content.anchoredPosition.y;
+            Transform prompt = page.Right.Content.Find("ChooseMod");
             Check(!view.gameObject.activeSelf && focused == mod.gameObject && Mathf.Abs(restored - saved) < .1f
-                && page.Right.Content.Find("Setting_Group05_Enabled") != null, "Back restores MOD focus and scroll without clearing settings: "
+                && !mod.Find("SelectedMark").GetComponent<Image>().enabled, "Back restores MOD focus and scroll without selecting it: "
                 + (focused == null ? "no focus" : focused.name) + ", " + saved + " -> " + restored + ", groups open=" + view.gameObject.activeSelf);
+            Check(PageMemory.Selected == null && prompt != null && page.Right.Content.childCount == 1
+                && Caption(prompt) == Texts.ChooseMod && page.Right.Content.anchoredPosition == Vector2.zero
+                && !page.Right.Bar.gameObject.activeSelf && !page.transform.Find("SettingsBody/Search").GetComponent<NativeTextInput>().IsInteractable(),
+                "Back removes settings and restores the choose-MOD prompt");
+            yield return new WaitForSecondsRealtime(.2f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-back-to-mods.png")); yield return new WaitForEndOfFrame();
             ClickButton(page, mod.GetComponent<T17Button>()); yield return null; yield return null; yield return null;
             Check(page.Right.Content.Find("Setting_Group05_Enabled") != null, "reentering a MOD restores its last selected group");
             page.Cancel(); yield return null; yield return null;
-            Check(page.gameObject.activeSelf && !view.gameObject.activeSelf, "cancel returns one level to the MOD list");
+            Check(page.gameObject.activeSelf && !view.gameObject.activeSelf && PageMemory.Selected == null
+                && page.Right.Content.Find("ChooseMod") != null, "cancel returns one level to the MOD list and clears settings");
         }
         finally { registration.Dispose(); }
         yield return new WaitForSecondsRealtime(.4f);
-        OpenMod(page, "fixture.00"); ShowModList(page); yield return null; yield return null;
     }
     private void VerifyBanner(NativePage page)
     {

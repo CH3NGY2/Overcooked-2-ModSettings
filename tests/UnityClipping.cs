@@ -10,6 +10,9 @@ public sealed partial class ModSettingsUnityTests
     {
         foreach (ScrollColumn column in new ScrollColumn[] { page.Left, page.Right })
         {
+            if (column == page.Left) ShowModList(page);
+            else OpenMod(page, "fixture.00");
+            yield return null; yield return null; yield return null;
             Vector2 previous = column.Content.anchoredPosition;
             column.Content.anchoredPosition = new Vector2(0, 91);
             Canvas.ForceUpdateCanvases(); yield return null; yield return new WaitForEndOfFrame();

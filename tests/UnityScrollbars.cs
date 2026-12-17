@@ -9,9 +9,12 @@ public sealed partial class ModSettingsUnityTests
 {
     private IEnumerator VerifyScrollbars(NativePage page)
     {
-        yield return null; Canvas.ForceUpdateCanvases(); yield return null;
         foreach (ScrollColumn column in new ScrollColumn[] { page.Left, page.Right })
         {
+            if (column == page.Left) ShowModList(page);
+            else OpenMod(page, "fixture.00");
+            yield return null; yield return null; yield return null;
+            Canvas.ForceUpdateCanvases();
             string name = column == page.Left ? "left" : "right";
             ScrollColumn other = column == page.Left ? page.Right : page.Left;
             T17Scrollbar bar = column.Bar;

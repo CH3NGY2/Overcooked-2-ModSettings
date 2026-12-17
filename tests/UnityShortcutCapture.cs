@@ -201,6 +201,7 @@ public sealed partial class ModSettingsUnityTests
     }
     private IEnumerator VerifyShortcutTyping(NativePage page, KeyCode key, string digit)
     {
+        OpenMod(page, "fixture.00"); yield return null; yield return null; yield return null;
         NativeTextInput search = page.transform.Find("SettingsBody/Search").GetComponent<NativeTextInput>();
         search.Select(); yield return null; yield return null; Submit(search, page); yield return null;
         scriptedShortcutText = digit;

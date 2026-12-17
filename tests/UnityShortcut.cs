@@ -129,8 +129,8 @@ public sealed partial class ModSettingsUnityTests
         Check((children == null || !children.Contains(page)) && root.GetCurrentOpenMenu() == before
             && page.Domain != root.CachedEventSystem && page.Domain.isActiveAndEnabled && root.CachedEventSystem.IsDisabled(),
             scene + ": independent page suppresses native input without joining its menu stack");
-        ShowModList(page); yield return null;
-        CheckRaycast(page.Left.Content.GetComponentInChildren<T17Button>(), page.Domain, scene + ": native controls receive topmost raycasts");
+        IEnumerator raycast = VerifyVisibleTabRaycast(page, scene + ": native controls receive topmost raycasts");
+        while (raycast.MoveNext()) yield return raycast.Current;
         foreach (PlayerControls player in players) Check(player.IsSuppressed(), scene + ": player input suppressed while settings open");
         OpenMod(page, "fixture.00"); yield return null; yield return null; yield return null;
         VerifyLayout(page);

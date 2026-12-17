@@ -32,7 +32,7 @@ public sealed partial class ModSettingsUnityTests
         Check(page != null && page.Domain != root.CachedEventSystem && page.Domain is GlobalEventSystem,
             "fixed-key path opens independent global domain without submitting chef entry");
         yield return new WaitForSecondsRealtime(.35f);
-        Submit(page.Left.Content.Find("Mod_fixture.00"), page); yield return null; yield return null; yield return null;
+        OpenMod(page, "fixture.00"); yield return null; yield return null; yield return null;
         NativeTextInput text = page.Right.Content.Find("Setting_Types_string").GetComponentInChildren<NativeTextInput>();
         object original = fixture["Types", "string"].BoxedValue;
         text.Begin(); text.ChangeText("saved before shortcut");
@@ -129,9 +129,10 @@ public sealed partial class ModSettingsUnityTests
         Check((children == null || !children.Contains(page)) && root.GetCurrentOpenMenu() == before
             && page.Domain != root.CachedEventSystem && page.Domain.isActiveAndEnabled && root.CachedEventSystem.IsDisabled(),
             scene + ": independent page suppresses native input without joining its menu stack");
+        ShowModList(page); yield return null;
         CheckRaycast(page.Left.Content.GetComponentInChildren<T17Button>(), page.Domain, scene + ": native controls receive topmost raycasts");
         foreach (PlayerControls player in players) Check(player.IsSuppressed(), scene + ": player input suppressed while settings open");
-        Submit(page.Left.Content.Find("Mod_fixture.00"), page); yield return null; yield return null; yield return null;
+        OpenMod(page, "fixture.00"); yield return null; yield return null; yield return null;
         VerifyLayout(page);
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "shortcut-" + scene + ".png"));
         WriteGeometry(page); yield return new WaitForEndOfFrame(); yield return null;

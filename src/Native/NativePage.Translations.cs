@@ -21,7 +21,7 @@ namespace OC2ModSettings
             else
             {
                 UpdateSelectionMarker();
-                RefreshCategoryTabLabels();
+                RefreshGroupLabels();
                 foreach (KeyValuePair<T17Text, SettingRow> group in categoryLabels)
                 {
                     string caption = group.Value.DisplayCategory;
@@ -33,25 +33,6 @@ namespace OC2ModSettings
                 Overlay.RefreshLocalizedText();
             }
             return true;
-        }
-
-        private void RefreshCategoryTabLabels()
-        {
-            if (active == null) return;
-            List<string> categories = new List<string>();
-            foreach (SettingRow row in active.Rows)
-            {
-                if (row.Metadata.Hidden || (!PageMemory.Advanced && row.Metadata.Advanced) || categories.Contains(row.Metadata.Category)) continue;
-                categories.Add(row.Metadata.Category);
-            }
-            for (int i = 0; i < categoryButtons.Count && i < categories.Count; i++)
-                NativeUi.Label(categoryButtons[i].transform, ModCategoryName(categories[i]));
-        }
-
-        private string ModCategoryName(string category)
-        {
-            foreach (SettingRow row in active.Rows) if (row.Metadata.Category == category) return row.DisplayCategory;
-            return category;
         }
 
         private bool SearchResultsChanged()

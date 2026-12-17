@@ -45,7 +45,7 @@ public sealed partial class ModSettingsUnityTests
             Check(row.Find("Pin") == null && row.GetComponentInChildren<T17Button>(true) == row.GetComponent<T17Button>(),
                 "MOD rows contain no separate pin button or reserved action control");
 
-            page.Left.Reveal(row); Submit(row.GetComponent<T17Button>(), page);
+            ShowModList(page); page.Left.Reveal(row); Submit(row.GetComponent<T17Button>(), page);
             yield return null; yield return null; page.Domain.SetSelectedGameObject(row.gameObject);
             yield return null; yield return null; Canvas.ForceUpdateCanvases();
             Check(page.IsActiveMod(owner), "selecting a row activates its MOD before the selected-state capture");
@@ -78,7 +78,7 @@ public sealed partial class ModSettingsUnityTests
         if (current != null) page.Domain.SetSelectedGameObject(current.gameObject);
         yield return null; yield return null;
         T17Button fixtureTab = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>();
-        Submit(fixtureTab, page); yield return null; yield return null;
+        ShowModList(page); Submit(fixtureTab, page); yield return null; yield return null;
     }
 
     private static PointerEventData PointerClick(T17EventSystem domain, GameObject target, PointerEventData.InputButton button)
@@ -122,7 +122,7 @@ public sealed partial class ModSettingsUnityTests
                 "fixed HostUtilities row ignores attempted toggles without writing configuration");
         }
 
-        if (page.IsPinned(guid)) page.TogglePin(guid);
+        if (row.IsPinned) page.TogglePin(guid);
         page.Left.Reveal(candidate.GetComponent<RectTransform>());
         T17Button activeTab = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>();
         page.Domain.SetSelectedGameObject(activeTab.gameObject); yield return null; yield return null;
@@ -163,7 +163,7 @@ public sealed partial class ModSettingsUnityTests
         right = page.Right.Content.anchoredPosition.y;
         PointerClick(page.Domain, action.gameObject, PointerEventData.InputButton.Left);
         yield return null; yield return null;
-        Check(page.IsPinned(guid) && ModDisplayTabOrderIsStable(page, ModSettingsPlugin.Instance.Pins),
+        Check(row.IsPinned && ModDisplayTabOrderIsStable(page, ModSettingsPlugin.Instance.Pins),
             "choosing Pin moves the owner into the GUID-sorted pinned group");
         Check(activeRow != null && page.Right.Content.Find("Setting_Types_boolean") == activeRow,
             "pinning a different MOD does not activate it");
@@ -192,7 +192,7 @@ public sealed partial class ModSettingsUnityTests
         action = menu.Find("Menu/TogglePin").GetComponent<T17Button>();
         PointerClick(page.Domain, action.gameObject, PointerEventData.InputButton.Left);
         yield return null; yield return null;
-        bool restored = !page.IsPinned(guid) && page.Left.Content.childCount == originalOrder.Length;
+        bool restored = !row.IsPinned && page.Left.Content.childCount == originalOrder.Length;
         for (int i = 0; restored && i < originalOrder.Length; i++) restored &= page.Left.Content.GetChild(i).name == originalOrder[i];
         Check(restored, "choosing Unpin restores prior stable order while preserving existing user pins");
         Check(!row.transform.Find("PinnedMark").GetComponent<Image>().enabled,
@@ -202,7 +202,7 @@ public sealed partial class ModSettingsUnityTests
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-unpinned.png"));
         yield return new WaitForEndOfFrame(); yield return null;
         T17Button first = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>();
-        Submit(first, page); yield return null; yield return null;
+        ShowModList(page); Submit(first, page); yield return null; yield return null;
         Check(page.IsActiveMod("fixture.00") && page.Right.Content.Find("Setting_Types_boolean") != null,
             "pin-menu scenarios restore the initial MOD settings context for subsequent checks");
         page.Domain.SetSelectedGameObject(first.gameObject);

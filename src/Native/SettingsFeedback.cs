@@ -23,7 +23,7 @@ namespace OC2ModSettings
         {
             lit = active;
             ModPin modPin = control.GetComponent<ModPin>();
-            Color color = modPin != null && Page.IsActiveMod(modPin.Guid) ? Page.Palette.Selected
+            Color color = modPin != null && modPin.IsSelected ? Page.Palette.Selected
                 : active && control.IsInteractable() ? Page.Palette.Highlight : Page.Palette.Normal;
             if (!control.IsInteractable()) color.a = .45f;
             // A cloned Selectable may still have a native tint tween running on its Graphic.

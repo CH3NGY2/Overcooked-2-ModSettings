@@ -67,8 +67,8 @@ namespace OC2ModSettings
         private void WireShortcut(Selectable right)
         {
             shortcutButton.navigation = new Navigation { mode = Navigation.Mode.Explicit,
-                selectOnUp = tabs.Count == 0 ? null : tabs[tabs.Count - 1],
-                selectOnDown = tabs.Count == 0 ? null : tabs[0], selectOnRight = right };
+                selectOnUp = GroupsOpen ? GroupButtonAt(groupButtons.Count - 1) : tabs.Count == 0 ? null : tabs[tabs.Count - 1],
+                selectOnDown = GroupsOpen ? backToMods : tabs.Count == 0 ? null : tabs[0], selectOnRight = right };
         }
     }
 }

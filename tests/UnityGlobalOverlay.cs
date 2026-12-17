@@ -64,7 +64,7 @@ public sealed partial class ModSettingsUnityTests
             CheckGlobalCanvases(page, "native dialog");
             IEnumerator raycast = VerifyVisibleTabRaycast(page, "settings raycasts outrank actual native dialog and spinner");
             while (raycast.MoveNext()) yield return raycast.Current;
-            Submit(page.Left.Content.Find("Mod_fixture.00"), page); yield return null; yield return null; yield return null;
+            OpenMod(page, "fixture.00"); yield return null; yield return null; yield return null;
             Transform toggle = page.Right.Content.Find("Setting_Types_boolean/Toggle");
             object before = fixture["Types", "boolean"].BoxedValue;
             Submit(toggle, page); yield return null;
@@ -83,6 +83,7 @@ public sealed partial class ModSettingsUnityTests
     }
     private IEnumerator VerifyVisibleTabRaycast(NativePage page, string label)
     {
+        ShowModList(page); yield return null;
         T17Button tab = page.Left.Content.GetChild(0).GetComponent<T17Button>();
         RectTransform rect = (RectTransform)tab.transform;
         Vector2 point = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));

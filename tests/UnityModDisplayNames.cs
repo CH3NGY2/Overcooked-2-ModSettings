@@ -30,7 +30,7 @@ public sealed partial class ModSettingsUnityTests
             try
             {
                 if (!wasPinned) page.TogglePin(owner);
-                Submit(activeTab, page); yield return null; yield return null; yield return null;
+                ShowModList(page); Submit(activeTab, page); yield return null; yield return null; yield return null;
                 Check(pins.Contains(owner) && PageMemory.Selected == owner && ModDisplayTabOrderIsStable(page, pins),
                     "MOD tabs sort by ordinal GUID within fixed, pinned and unpinned groups");
                 string originalCaption = Caption(activeTab);
@@ -95,10 +95,10 @@ public sealed partial class ModSettingsUnityTests
                 yield return new WaitForSecondsRealtime(.35f);
                 Check(page.Left.Content.Find("Mod_" + actionOwner) == actionTab && Caption(actionTab) == actionOwner,
                     "disposing the active action-only name lease restores the fallback without replacing its tab");
-                Submit(actionTab, page); yield return null; yield return null; yield return null;
+                ShowModList(page); Submit(actionTab, page); yield return null; yield return null; yield return null;
                 Submit(page.Right.Content.Find("Setting_@Action_display-name-test/Action_display-name-test"), page);
                 Check(actionCalls == 1, "renamed action-only owner keeps its original working action");
-                Submit(activeTab, page); yield return null; yield return null; yield return null;
+                ShowModList(page); Submit(activeTab, page); yield return null; yield return null; yield return null;
             }
             finally
             {

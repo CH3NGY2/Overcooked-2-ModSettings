@@ -192,9 +192,24 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         Check(page.Left.Viewport.rect.width > 0 && page.Right.Viewport.rect.width > 0, "both column viewports laid out");
         float ratio = page.Left.Viewport.rect.width / (page.Left.Viewport.rect.width + page.Right.Viewport.rect.width);
         Check(ratio > .26f && ratio < .31f, "left width near 28 percent");
-        foreach (T17Button candidate in page.Left.Content.GetComponentsInChildren<T17Button>())
-            if (candidate.name == "Mod_fixture.00") { ExecuteEvents.Execute(candidate.gameObject, new BaseEventData(page.Domain), ExecuteEvents.submitHandler); break; }
-        yield return new WaitForSecondsRealtime(.4f);
+        Transform chooseMod = page.Right.Content.Find("ChooseMod");
+        Check(PageMemory.Selected == null && chooseMod != null && page.Right.Content.childCount == 1 && Caption(chooseMod) == Texts.ChooseMod
+            && !GroupView(page).gameObject.activeSelf && !page.Right.Bar.gameObject.activeSelf,
+            "first opening shows only the choose-MOD prompt without selecting a MOD");
+        Transform pinnedFirst = page.Left.Content.Find("Mod_" + PinnedMods.FixedFirstGuid);
+        if (pinnedFirst != null)
+            Check(pinnedFirst.GetSiblingIndex() == 0 && pinnedFirst.Find("PinnedMark").GetComponent<Image>().enabled
+                && !pinnedFirst.Find("SelectedMark").GetComponent<Image>().enabled,
+                "the fixed first MOD is pinned, not selected");
+        Check(!page.transform.Find("SettingsBody/Search").GetComponent<NativeTextInput>().IsInteractable(),
+            "search is unavailable until a MOD is selected");
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-choose-mod.png")); yield return new WaitForEndOfFrame();
+        OpenMod(page, "fixture.00"); yield return new WaitForSecondsRealtime(.2f);
+        Check(GroupView(page).gameObject.activeSelf && page.Right.Content.Find("ChooseMod") == null
+            && page.transform.Find("SettingsBody/Search").GetComponent<NativeTextInput>().IsInteractable(),
+            "explicit activation enters the MOD's groups and enables settings search");
+        ScreenCapture.CaptureScreenshot(Path.Combine(output, "settings-group-header.png")); yield return new WaitForEndOfFrame();
+        ShowModList(page); yield return new WaitForSecondsRealtime(.2f);
         Check(page.Right.Content.Find("Setting_Types_boolean") != null, "active MOD right column contains boolean");
         Check(page.Right.Content.Find("Setting_Types_decimal") != null, "active MOD includes decimal exact input");
         CheckRaycast(page.Right.Content.Find("Setting_Types_boolean/Toggle").GetComponent<T17Button>(), page.Domain, "setting toggle is topmost selectable");
@@ -225,6 +240,7 @@ public sealed partial class ModSettingsUnityTests : BaseUnityPlugin
         }
         VerifyLayout(page);
         yield return new WaitForEndOfFrame();
+        IEnumerator groups = VerifyGroupNavigation(page); while (groups.MoveNext()) yield return groups.Current;
         IEnumerator capture = VerifyShortcutCapture(page); while (capture.MoveNext()) yield return capture.Current;
         IEnumerator clipping = VerifyTextClipping(page); while (clipping.MoveNext()) yield return clipping.Current;
         IEnumerator feedback = VerifyFeedback(page); while (feedback.MoveNext()) yield return feedback.Current;

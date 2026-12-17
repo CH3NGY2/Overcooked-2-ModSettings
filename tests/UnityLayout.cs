@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections;
+using BepInEx.Configuration;
 using OC2ModSettings;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -32,9 +34,8 @@ public sealed partial class ModSettingsUnityTests
         Rect help = BoundsIn(body.Find("Explanation") as RectTransform, body);
         Check(search.xMin - banner.xMax >= 8, "top-right search sits beside blue banner with eight UI units clearance");
         float gap = search.yMin - right.yMax;
-        Rect tabBar = BoundsIn(body.Find("ModSettingsContent/CategoryTabs") as RectTransform, body);
-        Check(search.yMin - tabBar.yMax >= 8 && tabBar.yMin - right.yMax >= 2 && search.height >= 42 && search.width >= 300,
-            "fixed group tabs sit between the header and settings viewport");
+        Check(gap >= 8 && Mathf.Abs(right.yMax - left.yMax) < 1 && search.height >= 42 && search.width >= 300
+            && body.Find("ModSettingsContent/CategoryTabs") == null, "settings use the full right column without a top group strip");
         Rect frame = ((RectTransform)body).rect;
         Check(Mathf.Abs(clear.xMin - search.xMax - 8) < .1f && Mathf.Abs(gear.xMin - clear.xMax - 8) < .1f
             && Mathf.Abs(close.xMin - gear.xMax - 8) < .1f && clear.width >= 40 && gear.width >= 40 && close.width >= 140
@@ -47,41 +48,31 @@ public sealed partial class ModSettingsUnityTests
         File.WriteAllText(Path.Combine(output, "layout-checks.txt"), "Banner=" + banner + "\nFrame=" + frame + "\nSearch=" + search
             + "\nBannerGap=" + (search.xMin - banner.xMax) + "\nSearchGap=" + gap
             + "\nLeft=" + left + "\nRight=" + right + "\nClear=" + clear + "\nClose=" + close + "\nHelp=" + help);
-        Transform groupTabs = body.Find("ModSettingsContent/CategoryTabs");
-        Check(groupTabs != null && groupTabs.Find("Viewport/Strip/Group_Types") != null
-            && groupTabs.Find("Viewport/Strip/Group_ZZOther") != null && page.Right.Content.Find("Setting_Types_boolean") != null
-            && page.Right.Content.Find("Setting_Other_grouped") == null, "group tabs show only the selected category while retaining other categories as tabs");
-        T17Button otherGroup = groupTabs.Find("Viewport/Strip/Group_ZZOther").GetComponent<T17Button>();
-        RectTransform viewport = (RectTransform)groupTabs.Find("Viewport");
-        RectTransform strip = (RectTransform)viewport.Find("Strip");
-        RectTransform otherRect = (RectTransform)otherGroup.transform;
-        float tabCenter = otherRect.anchoredPosition.x + otherRect.rect.width * .5f;
-        viewport.offsetMax = new Vector2(tabCenter - ((RectTransform)groupTabs).rect.width, 0);
-        ExecuteEvents.ExecuteHierarchy(otherGroup.gameObject, new PointerEventData(page.Domain)
-            { scrollDelta = new Vector2(0, -otherRect.rect.width / 480f) }, ExecuteEvents.scrollHandler);
-        float scrolledX = strip.anchoredPosition.x;
-        Check(scrolledX < 0 && page.Right.Content.Find("Setting_Types_boolean") != null,
-            "wheel moves an overflowing tab strip without switching the displayed category");
-        Canvas.ForceUpdateCanvases();
-        ClickButton(page, otherGroup);
-        Check(page.Right.Content.Find("Setting_ZZOther_grouped") != null && page.Right.Content.Find("Setting_Types_boolean") == null,
-            "clicking a group tab switches the displayed settings");
-        Check(otherGroup != null && otherGroup.isActiveAndEnabled && strip == groupTabs.Find("Viewport/Strip"),
-            "native click keeps the original group button and strip alive through the callback");
-        float clickedX = strip.anchoredPosition.x;
-        Check(Mathf.Abs(clickedX - scrolledX) < .1f,
-            "clicking a tab keeps the strip at its wheel position: " + scrolledX + " -> " + clickedX);
-        viewport.offsetMax = Vector2.zero;
-        CategoryTabHighlight selectedTab = otherGroup.GetComponent<CategoryTabHighlight>();
-        Check(selectedTab != null && selectedTab.transform.Find("ActiveFill") != null
-            && selectedTab.transform.Find("ActiveMarker") != null
-            && selectedTab.transform.Find("ActiveMarker").GetComponent<UnityEngine.UI.Image>().color.a > 0
-            && groupTabs.parent.Find("ActiveTabExtension") == null
-            && selectedTab.transform.GetComponentInChildren<T17Text>().color == Color.white,
-            "the active category tab matches the list selection fill and text colors without an extension gradient");
-        groupTabs = body.Find("ModSettingsContent/CategoryTabs");
-        T17Button typesGroup = groupTabs.Find("Viewport/Strip/Group_Types").GetComponent<T17Button>();
-        ExecuteEvents.Execute(typesGroup.gameObject, new BaseEventData(page.Domain), ExecuteEvents.submitHandler);
+        OpenMod(page, "fixture.00");
+        Transform view = GroupView(page), groups = GroupContent(page);
+        T17Button back = view.Find("BackToMods").GetComponent<T17Button>();
+        T17Button types = groups.Find("Group_Types").GetComponent<T17Button>();
+        T17Button other = groups.Find("Group_ZZOther").GetComponent<T17Button>();
+        Rect backRect = BoundsIn((RectTransform)back.transform, body), groupRect = BoundsIn((RectTransform)types.transform, body);
+        Check(view.gameObject.activeSelf && !page.Left.Scroll.gameObject.activeSelf && backRect.width < groupRect.width
+            && backRect.height < groupRect.height && backRect.yMin > groupRect.yMax && !back.transform.IsChildOf(groups)
+            && back.navigation.selectOnDown == types && types.navigation.selectOnUp == back,
+            "left column swaps to groups with a smaller fixed Back button and up/down navigation");
+        T17Text heading = view.Find("Heading/ModName").GetComponent<T17Text>();
+        Rect title = BoundsIn(heading.rectTransform, body);
+        float groupGap = title.yMin - groupRect.yMax;
+        Check(title.xMin - backRect.xMax >= 8 && Mathf.Abs(title.center.y - backRect.center.y) < 1
+            && groupGap >= 8 && groupGap <= 12 && !heading.raycastTarget && heading.color == Color.black
+            && heading.text == Caption(page.Left.Content.Find("Mod_fixture.00")) && view.Find("GroupCaption") == null,
+            "black MOD title shares the fixed Back row and groups start directly below");
+        File.AppendAllText(Path.Combine(output, "group-header-geometry.txt"), "Back=" + backRect + " Title=" + title
+            + " Title color=" + heading.color + " First group=" + groupRect + " Gap=" + groupGap + Environment.NewLine);
+        Check(BoundsIn(page.Right.Viewport, body) == right && page.Right.Content.Find("Setting_Types_boolean") != null,
+            "opening the group list keeps the settings viewport unchanged");
+        Submit(other, page);
+        Check(page.Right.Content.Find("Setting_ZZOther_grouped") != null && groups.Find("Group_ZZOther") == other.transform
+            && other.transform.Find("SelectedMark").GetComponent<Image>().enabled, "click selects a group in place");
+        Submit(types, page); ShowModList(page);
         string[] inline = { "boolean", "byte", "string", "range", "choice", "shortcut", "enum" };
         foreach (string key in inline)
         {
@@ -103,6 +94,75 @@ public sealed partial class ModSettingsUnityTests
             Check(Localization.Get(value ? "OptionValue.On" : "OptionValue.Off", out translated)
                 && toggle.GetComponentInChildren<T17Text>().text == translated, "boolean uses game's current-language ON/OFF translation");
         }
+    }
+    private IEnumerator VerifyGroupNavigation(NativePage page)
+    {
+        ConfigFile config = new ConfigFile(Path.Combine(output, "group-navigation.cfg"), false);
+        for (int i = 0; i < 20; i++) config.Bind("Group" + i.ToString("00"), "Enabled", true, "fixture");
+        IDisposable registration = ModSettingsPlugin.Instance.RegisterConfigV1("fixture.groups", "Group navigation", "fixture", config);
+        try
+        {
+            ShowModList(page); yield return new WaitForSecondsRealtime(.4f);
+            RectTransform mod = (RectTransform)page.Left.Content.Find("Mod_fixture.groups");
+            page.Left.Reveal(mod); Canvas.ForceUpdateCanvases();
+            float saved = page.Left.Content.anchoredPosition.y;
+            ClickButton(page, mod.GetComponent<T17Button>());
+            Transform view = GroupView(page), content = GroupContent(page);
+            RectTransform back = (RectTransform)view.Find("BackToMods"); Vector2 backPosition = back.anchoredPosition;
+            CanvasGroup fade = view.GetComponent<CanvasGroup>();
+            Check(fade.alpha < 1 && !page.Left.Scroll.gameObject.activeSelf, "groups fade in without leaving MOD buttons active");
+            yield return new WaitForSecondsRealtime(.2f);
+            Check(fade.alpha == 1 && content.childCount == 20, "group transition settles with all groups available");
+            ScrollRect scroll = view.Find("Groups").GetComponent<ScrollRect>();
+            ExecuteEvents.ExecuteHierarchy(scroll.viewport.gameObject, new PointerEventData(page.Domain)
+                { scrollDelta = new Vector2(0, -6) }, ExecuteEvents.scrollHandler);
+            yield return null;
+            float offset = scroll.content.anchoredPosition.y;
+            Check(scroll.vertical && scroll.verticalScrollbar.isActiveAndEnabled && offset > 0 && back.anchoredPosition == backPosition
+                && page.Right.Content.Find("Setting_Group00_Enabled") != null, "wheel scrolls groups without moving Back or changing settings");
+            T17Button target = content.Find("Group_Group05").GetComponent<T17Button>();
+            Canvas.ForceUpdateCanvases(); ClickButton(page, target);
+            yield return null; yield return null; yield return null;
+            Check(Mathf.Abs(scroll.content.anchoredPosition.y - offset) < .1f
+                && page.Right.Content.Find("Setting_Group05_Enabled") != null, "clicking a visible group does not recenter its list");
+            File.WriteAllText(Path.Combine(output, "group-navigation.txt"), "back=" + back.rect + " group=" + ((RectTransform)target.transform).rect
+                + " list=" + scroll.viewport.rect + " right=" + page.Right.Viewport.rect + Environment.NewLine
+                + "MOD offset=" + saved + " group offset=" + offset);
+            ScreenCapture.CaptureScreenshot(Path.Combine(output, "group-navigation.png")); yield return new WaitForEndOfFrame();
+            Transform rightRow = page.Right.Content.Find("Setting_Group05_Enabled");
+            ModPin pin = content.Find("Group_Group06").GetComponent<ModPin>();
+            Transform canvas = page.GetComponentInParent<Canvas>().transform;
+            PointerClick(page.Domain, pin.gameObject, PointerEventData.InputButton.Right); yield return null;
+            Transform togglePin = canvas.Find("ModPinContextMenu/Menu/TogglePin");
+            Check(togglePin != null && Caption(togglePin) == Texts.Pin, "group right-click uses the existing pin menu");
+            Submit(togglePin, page); yield return null; yield return null;
+            Image pinMark = pin.transform.Find("PinnedMark").GetComponent<Image>();
+            Check(pin.IsPinned && pinMark.enabled && pin.Title.color == pinMark.color && pin.transform.GetSiblingIndex() == 0
+                && back.GetComponent<T17Button>().navigation.selectOnDown == pin.Owner, "group pin uses gold title, marker and first position");
+            Check(page.Right.Content.Find("Setting_Group05_Enabled") == rightRow && !ModSettingsPlugin.Instance.Pins.Contains("fixture.groups"),
+                "pinning a group neither selects it nor pins its MOD");
+            scroll.content.anchoredPosition = Vector2.zero; yield return null; yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(output, "group-pinned.png")); yield return new WaitForEndOfFrame();
+            PointerClick(page.Domain, pin.gameObject, PointerEventData.InputButton.Right); yield return null;
+            togglePin = canvas.Find("ModPinContextMenu/Menu/TogglePin");
+            Check(togglePin != null && Caption(togglePin) == Texts.Unpin, "right-click on a pinned group offers unpin");
+            Submit(togglePin, page); yield return null; yield return null;
+            Check(!pin.IsPinned && !pinMark.enabled && pin.transform.GetSiblingIndex() == 6
+                && page.Right.Content.Find("Setting_Group05_Enabled") == rightRow, "unpin restores original group order without rebuilding settings");
+            ClickButton(page, back.GetComponent<T17Button>()); yield return null; yield return null;
+            GameObject focused = page.Domain.currentSelectedGameObject;
+            float restored = page.Left.Content.anchoredPosition.y;
+            Check(!view.gameObject.activeSelf && focused == mod.gameObject && Mathf.Abs(restored - saved) < .1f
+                && page.Right.Content.Find("Setting_Group05_Enabled") != null, "Back restores MOD focus and scroll without clearing settings: "
+                + (focused == null ? "no focus" : focused.name) + ", " + saved + " -> " + restored + ", groups open=" + view.gameObject.activeSelf);
+            ClickButton(page, mod.GetComponent<T17Button>()); yield return null; yield return null; yield return null;
+            Check(page.Right.Content.Find("Setting_Group05_Enabled") != null, "reentering a MOD restores its last selected group");
+            page.Cancel(); yield return null; yield return null;
+            Check(page.gameObject.activeSelf && !view.gameObject.activeSelf, "cancel returns one level to the MOD list");
+        }
+        finally { registration.Dispose(); }
+        yield return new WaitForSecondsRealtime(.4f);
+        OpenMod(page, "fixture.00"); ShowModList(page); yield return null; yield return null;
     }
     private void VerifyBanner(NativePage page)
     {

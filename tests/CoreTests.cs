@@ -98,6 +98,20 @@ internal static partial class CoreTests
                 mods.Remove(host); mods.Sort(pins.Compare);
                 Check(mods[0] == normal && mods[1] == pinned, "absent HostUtilities creates no placeholder and pinned MODs sort by GUID rather than display name");
             }
+            string groupKey = "设置 / options" + Environment.NewLine + "more:settings";
+            using (PinnedMods pins = new PinnedMods(navigation))
+            {
+                string originalModPins = savedPins.Value;
+                Check(pins.ToggleGroup(PinnedMods.FixedFirstGuid, groupKey).Success && pins.ContainsGroup(PinnedMods.FixedFirstGuid, groupKey)
+                    && !pins.ContainsGroup("fixture.other", groupKey) && !pins.ContainsGroup(PinnedMods.FixedFirstGuid, "other"),
+                    "group pins are scoped to exact owner and category, even for the fixed MOD");
+                Check(savedPins.Value == originalModPins, "group pins do not change legacy MOD pins");
+            }
+            using (PinnedMods reopened = new PinnedMods(new ConfigFile(navigation.ConfigFilePath, false)))
+                Check(reopened.ContainsGroup(PinnedMods.FixedFirstGuid, groupKey)
+                    && reopened.ToggleGroup(PinnedMods.FixedFirstGuid, groupKey).Success
+                    && !reopened.ContainsGroup(PinnedMods.FixedFirstGuid, groupKey) && reopened.Contains("fixture.normal"),
+                    "group pin survives disk reload and unpins independently of MOD pins");
             VerifyCategoryOrder(root);
             VerifySdk(root);
             VerifyLocalization(root);

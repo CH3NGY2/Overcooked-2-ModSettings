@@ -64,8 +64,8 @@ public sealed partial class ModSettingsUnityTests
                 yield return new WaitForSecondsRealtime(.4f);
                 Transform tab = page.Left.Content.Find("Mod_" + owner);
                 Check(tab != null && Caption(tab) == "API Translation Fixture", "English registration overrides filename-backed MOD name");
-                Submit(tab, page); yield return null; yield return null; yield return null;
-                T17Text groupLabel = page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip").GetChild(0).GetComponentInChildren<T17Text>();
+                ShowModList(page); Submit(tab, page); yield return null; yield return null; yield return null;
+                T17Text groupLabel = GroupContent(page).GetChild(0).GetComponentInChildren<T17Text>();
                 Transform group = groupLabel.transform;
                 RectTransform row = page.Right.Content.Find("Setting_Fixture_Number") as RectTransform;
                 Transform rawRow = page.Right.Content.Find("Setting_Fixture_Raw");
@@ -178,11 +178,13 @@ public sealed partial class ModSettingsUnityTests
                 Transform choices = overlay.Find("Dialog/Choices/Viewport/Content");
                 Transform high = choices.Find("Choice_1");
                 page.Domain.SetSelectedGameObject(high.gameObject); yield return null; yield return null;
-                Check(Caption(overlay.Find("Dialog/Title")) == "选择强度" && Caption(high) == "high", "built-in dropdown translates its title, not its values");
+                Transform dropdownName = dropdown.parent.Find("Name");
+                Check(overlay.Find("Dialog/Title") == null && Caption(dropdownName) == "选择强度" && Caption(high) == "high",
+                    "compact dropdown relies on the translated setting name and preserves unformatted values");
                 testLanguage = SupportedLanguages.English; yield return new WaitForSecondsRealtime(.4f); yield return null;
-                Check(page.Overlay.Root == overlay && choices.Find("Choice_1") == high && Caption(overlay.Find("Dialog/Title")) == "Choice"
+                Check(page.Overlay.Root == overlay && choices.Find("Choice_1") == high && Caption(dropdownName) == "Choice"
                     && page.Domain.currentSelectedGameObject == high.gameObject && choice.Value == "low",
-                    "language updates the open dropdown title without rebuilding choices or changing focus and value");
+                    "language updates the setting name without rebuilding open choices or changing focus and value");
                 page.Overlay.Close(); yield return null; yield return null;
 
                 testLanguage = SupportedLanguages.Chinese; yield return new WaitForSecondsRealtime(.4f);
@@ -205,6 +207,6 @@ public sealed partial class ModSettingsUnityTests
             }
         }
         yield return new WaitForSecondsRealtime(.4f);
-        Submit(page.Left.Content.Find("Mod_fixture.00"), page); yield return null; yield return null; yield return null;
+        OpenMod(page, "fixture.00"); yield return null; yield return null; yield return null;
     }
 }

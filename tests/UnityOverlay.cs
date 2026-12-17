@@ -128,21 +128,25 @@ public sealed partial class ModSettingsUnityTests
         Check(!description.gameObject.activeSelf && Caption(page.transform.Find("SettingsBody/Explanation")) != "Boolean",
             "leaving a row hides description without returning it to the footer");
         object old = fixture["Types", "choice"].BoxedValue;
-        Submit(page.Right.Content.Find("Setting_Types_choice/Dropdown"), page); yield return null; yield return null;
+        RectTransform invoker = (RectTransform)page.Right.Content.Find("Setting_Types_choice/Dropdown");
+        RectTransform viewport = page.Right.Viewport;
+        page.Right.Content.anchoredPosition = Vector2.zero;
+        page.Right.Reveal((RectTransform)invoker.parent); Canvas.ForceUpdateCanvases();
+        ClickButton(page, invoker.GetComponent<T17Button>()); yield return null; yield return null;
         Transform root = page.Overlay.Root;
-        RectTransform dialog = root.Find("Dialog") as RectTransform;
-        RectTransform invoker = page.Right.Content.Find("Setting_Types_choice/Dropdown") as RectTransform;
-        Rect dialogBounds = BoundsIn(dialog, page.Right.Viewport);
-        Rect invokerBounds = BoundsIn(invoker, page.Right.Viewport);
-        Rect viewportBounds = page.Right.Viewport.rect;
+        RectTransform dialog = (RectTransform)root.Find("Dialog");
+        Rect dialogBounds = BoundsIn(dialog, viewport), invokerBounds = BoundsIn(invoker, viewport);
         ScrollRect choicesScroll = root.Find("Dialog/Choices").GetComponent<ScrollRect>();
-        File.AppendAllText(Path.Combine(output, "choice-geometry.txt"), "dialog=" + dialogBounds + " invoker=" + invokerBounds + " viewport=" + viewportBounds + " scroll=" + choicesScroll.vertical + "/" + choicesScroll.horizontal + "\n");
+        Rect first = BoundsIn((RectTransform)choicesScroll.content.GetChild(0), viewport);
+        Rect last = BoundsIn((RectTransform)choicesScroll.content.GetChild(2), viewport);
+        File.AppendAllText(Path.Combine(output, "choice-geometry.txt"), "Below: dialog=" + dialogBounds + " invoker=" + invokerBounds + " first=" + first + " last=" + last + "\n");
         Check(Mathf.Abs(dialogBounds.xMin - invokerBounds.xMin) < 1
-            && Mathf.Abs(dialogBounds.xMax - viewportBounds.xMax) < 1
-            && Mathf.Abs(dialogBounds.yMin - viewportBounds.yMin) < 1
-            && Mathf.Abs(dialogBounds.yMax - viewportBounds.yMax) < 1
-            && choicesScroll.vertical && !choicesScroll.horizontal,
-            "choice overlay uses the hovered control's left edge, reaches the settings viewport bounds and scrolls vertically");
+            && Mathf.Abs(dialogBounds.xMax - invokerBounds.xMax) < 1
+            && Mathf.Abs(dialogBounds.yMax - invokerBounds.yMin) < 1
+            && Mathf.Abs(dialogBounds.yMax - first.yMax) < 1 && Mathf.Abs(dialogBounds.yMin - last.yMin) < 1
+            && dialogBounds.yMin >= viewport.rect.yMin - 1 && !choicesScroll.vertical && !choicesScroll.horizontal
+            && choicesScroll.verticalScrollbar == null && dialog.Find("Title") == null,
+            "short choice list opens directly below at control width without unused space, title or scrollbar");
         Canvas canvas = root.GetComponentInParent<Canvas>();
         GraphicRaycaster raycaster = root.GetComponentInParent<GraphicRaycaster>();
         Camera camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : raycaster.eventCamera;
@@ -158,6 +162,21 @@ public sealed partial class ModSettingsUnityTests
         ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerClickHandler); yield return null; yield return null;
         Check(!page.Overlay.IsOpen && Equals(old, fixture["Types", "choice"].BoxedValue),
             "outside click dismisses choice overlay without selecting or changing underlying config");
+        Vector2 originalViewportMin = viewport.offsetMin;
+        try
+        {
+            viewport.offsetMin += new Vector2(0, invokerBounds.yMin - viewport.rect.yMin - 8);
+            Canvas.ForceUpdateCanvases();
+            ClickButton(page, invoker.GetComponent<T17Button>()); yield return null; yield return null;
+            Rect up = BoundsIn((RectTransform)page.Overlay.Root.Find("Dialog"), viewport);
+            Rect anchor = BoundsIn(invoker, viewport);
+            File.AppendAllText(Path.Combine(output, "choice-geometry.txt"), "Above: dialog=" + up + " invoker=" + anchor + "\n");
+            Check(Mathf.Abs(up.yMin - anchor.yMax) < 1 && up.yMax <= viewport.rect.yMax + 1
+                && Mathf.Abs(up.height - dialogBounds.height) < 1 && Mathf.Abs(up.width - anchor.width) < 1,
+                "choice list flips above the same control and fits all rows when below space is insufficient");
+            ScreenCapture.CaptureScreenshot(Path.Combine(output, "secondary-dialog-above.png")); yield return new WaitForEndOfFrame();
+        }
+        finally { page.Overlay.Close(); viewport.offsetMin = originalViewportMin; }
         Submit(page.Right.Content.Find("Setting_Types_shortcut/Capture"), page); yield return null; yield return null;
         object key = fixture["Types", "shortcut"].BoxedValue;
         Check(page.Domain.IsDisabled(), "capture owns native input before outside dismissal");

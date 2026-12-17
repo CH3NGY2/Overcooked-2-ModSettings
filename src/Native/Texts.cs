@@ -6,7 +6,7 @@ namespace OC2ModSettings
     {
         Title, PanelTitle, Search, Advanced, Defaults, Empty, Confirm, Cancel, Clear, Close, Refresh, Loading,
         Rebind, PressKey, InvalidValue, ReadOnly, Locked, Capture, PickColor, Hue, Opacity, ColorHint,
-        ShortcutDuplicate, ShortcutDuplicateCount, ShortcutDuplicateMore, TogglePanel, Pin, Unpin
+        ShortcutDuplicate, ShortcutDuplicateCount, ShortcutDuplicateMore, TogglePanel, Pin, Unpin, BackToMods, ChooseMod
     }
 
     internal static partial class Texts
@@ -38,6 +38,8 @@ namespace OC2ModSettings
         internal static string Refresh { get { return Get(UiText.Refresh); } }
         internal static string Pin { get { return Get(UiText.Pin); } }
         internal static string Unpin { get { return Get(UiText.Unpin); } }
+        internal static string BackToMods { get { return "‹ " + Get(UiText.BackToMods); } }
+        internal static string ChooseMod { get { return Get(UiText.ChooseMod); } }
         internal static string Loading { get { return Get(UiText.Loading); } }
         internal static string Rebind { get { return Get(UiText.Rebind); } }
         internal static string PressKey { get { return Get(UiText.PressKey); } }

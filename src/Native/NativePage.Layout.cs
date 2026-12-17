@@ -51,7 +51,7 @@ namespace OC2ModSettings
             contentDomain = Domain;
             string selected = PageMemory.Selected;
             active = mods.Find(delegate(ModConfig m) { return m.Guid == selected; });
-            if (active == null && mods.Count > 0) active = mods[0];
+            if (active == null) query = string.Empty;
             PageMemory.Selected = active == null ? null : active.Guid;
             if (choice != null && active != null && string.IsNullOrEmpty(query))
             {
@@ -139,8 +139,9 @@ namespace OC2ModSettings
         private void Activate(string guid)
         {
             ModConfig selected = mods.Find(delegate(ModConfig m) { return m.Guid == guid; });
-            if (selected == null) return;
+            if (selected == null || GroupsOpen || rebuilding) return;
             Remember(); CancelEdits(false); active = selected; PageMemory.Selected = guid; query = string.Empty;
+            groupsRequestedFor = guid;
             BuildSettings(false, false);
         }
         private void BuildSettings(bool focusRight, bool preserveSearch)
@@ -171,7 +172,8 @@ namespace OC2ModSettings
                 yield return current;
             }
             initialBuild = null; rebuilding = false; contentBuilt = complete;
-            Left.Content.gameObject.SetActive(true); Right.Content.gameObject.SetActive(true); search.interactable = clearSearch.interactable = true;
+            Left.Content.gameObject.SetActive(true); Right.Content.gameObject.SetActive(true);
+            search.interactable = clearSearch.interactable = complete && active != null;
             if (complete) StartCoroutine(RestoreLayout(false, true, false));
         }
         private void StopContentBuild()
@@ -179,7 +181,7 @@ namespace OC2ModSettings
             if (initialBuild == null) return;
             StopCoroutine(initialBuild); initialBuild = null; rebuilding = false; contentBuilt = false;
             DisposeEditors(); NativeUi.ClearChildren(Right.Content); rightControls.Clear();
-            Left.Content.gameObject.SetActive(true); Right.Content.gameObject.SetActive(true); search.interactable = clearSearch.interactable = true;
+            Left.Content.gameObject.SetActive(true); Right.Content.gameObject.SetActive(true); search.interactable = clearSearch.interactable = active != null;
         }
         private IEnumerator PopulateInitialContent()
         {
@@ -224,9 +226,20 @@ namespace OC2ModSettings
             NativeUi.ClearChildren(Right.Content);
             categoryLabels.Clear();
             ClearFeedbackError(); SetHelp(null, Color.white);
+            Right.SetVerticalScrolling(active != null);
+            search.interactable = clearSearch.interactable = active != null;
             float width = Mathf.Max(300, Right.Viewport.rect.width), y = 0;
             search.SetValue(query);
-            BuildCategoryTabs(width);
+            RebuildGroupNavigation();
+            if (active == null)
+            {
+                RectTransform prompt = NativeUi.Rect(Right.Content, "ChooseMod", Vector2.zero, Vector2.one);
+                float height = Right.Viewport.rect.height;
+                NativeUi.Box(prompt, 4, 0, width - 8, height);
+                T17Text label = NativeUi.Text(BodyTextTemplate, prompt, "Label", Texts.ChooseMod, 26);
+                label.alignment = TextAnchor.MiddleCenter; label.color = new Color(.09f, .23f, .33f);
+                Right.Height(height); yield break;
+            }
             string category = null;
             string selectedCategory = active == null ? null : PageMemory.For(active.Guid).Category;
             if (active != null)
@@ -262,85 +275,6 @@ namespace OC2ModSettings
                 NativeUi.Box(empty, 4, y, width - 8, 58); NativeUi.Text(TextTemplate, empty, "Label", Texts.Empty, 24); y += 64;
             }
             Right.Height(y);
-        }
-        private void BuildCategoryTabs(float width)
-        {
-            List<SettingRow> groups = new List<SettingRow>();
-            if (active != null) foreach (SettingRow row in active.Rows)
-            {
-                if (row.Metadata.Hidden || (!PageMemory.Advanced && row.Metadata.Advanced)) continue;
-                bool found = false; foreach (SettingRow group in groups) if (group.Metadata.Category == row.Metadata.Category) { found = true; break; }
-                if (!found) groups.Add(row);
-            }
-            string selected = active == null ? null : PageMemory.For(active.Guid).Category;
-            bool showTabs = groups.Count > 1 && string.IsNullOrEmpty(query);
-            if (categoryTabs.gameObject.activeSelf != showTabs) categoryTabs.gameObject.SetActive(showTabs);
-            ((RectTransform)Right.Scroll.transform).offsetMax = new Vector2(0, showTabs ? -52 : 0);
-            if (!showTabs)
-            {
-                if (active != null && groups.Count <= 1) PageMemory.For(active.Guid).Category = groups.Count == 1 ? groups[0].Metadata.Category ?? string.Empty : null;
-                return;
-            }
-            bool reuse = categoryButtons.Count == groups.Count;
-            for (int i = 0; reuse && i < groups.Count; i++)
-                reuse = categoryButtons[i].name == "Group_" + (groups[i].Metadata.Category ?? string.Empty);
-            RectTransform viewport = (RectTransform)categoryTabs.Find("Viewport");
-            RectTransform strip;
-            if (!reuse)
-            {
-                NativeUi.ClearChildren(categoryTabs); categoryButtons.Clear();
-                viewport = NativeUi.Rect(categoryTabs, "Viewport", Vector2.zero, Vector2.one);
-                NativeUi.Backer(viewport, Color.clear);
-                viewport.gameObject.AddComponent<RectMask2D>();
-                strip = NativeUi.Rect(viewport, "Strip", new Vector2(0, 1), new Vector2(0, 1));
-                strip.pivot = new Vector2(0, 1);
-                viewport.gameObject.AddComponent<CategoryTabScroll>().Initialize(viewport, strip);
-            }
-            else strip = (RectTransform)viewport.Find("Strip");
-            float x = 0;
-            for (int i = 0; i < groups.Count; i++)
-            {
-                SettingRow group = groups[i];
-                string category = group.Metadata.Category ?? string.Empty;
-                T17Button tab;
-                if (reuse)
-                {
-                    tab = categoryButtons[i]; NativeUi.Label(tab.transform, group.DisplayCategory);
-                }
-                else
-                {
-                    tab = NativeUi.CloneButton(ButtonTemplate, strip, "Group_" + category, group.DisplayCategory,
-                        delegate { SelectCategory(category); }, this);
-                    categoryButtons.Add(tab);
-                }
-                T17Text label = tab.GetComponentInChildren<T17Text>();
-                label.fontSize = 23;
-                float tabWidth = Mathf.Clamp(Mathf.Ceil(label.preferredWidth) + 32, 120, Mathf.Max(150, width * .55f));
-                RectTransform tabRect = tab.GetComponent<RectTransform>();
-                NativeUi.Box(tabRect, x, 2, tabWidth - 6, 42); x += tabWidth;
-                CategoryTabHighlight highlight = tab.GetComponent<CategoryTabHighlight>();
-                if (highlight == null) highlight = tab.gameObject.AddComponent<CategoryTabHighlight>();
-                highlight.Initialize(Palette.Selected);
-                tab.SetEventSystem(Domain);
-            }
-            strip.sizeDelta = new Vector2(x, 42);
-            viewport.GetComponent<CategoryTabScroll>().ClampPosition();
-            if (selected == null || !groups.Exists(delegate(SettingRow row) { return (row.Metadata.Category ?? string.Empty) == selected; }))
-                PageMemory.For(active.Guid).Category = selected = groups[0].Metadata.Category ?? string.Empty;
-            for (int i = 0; i < groups.Count; i++)
-            {
-                bool current = (groups[i].Metadata.Category ?? string.Empty) == selected;
-                categoryButtons[i].GetComponent<CategoryTabHighlight>().SetSelected(current);
-                foreach (T17Text text in categoryButtons[i].GetComponentsInChildren<T17Text>(true)) text.color = Color.white;
-            }
-        }
-        private void SelectCategory(string category)
-        {
-            if (active == null) return;
-            ModMemory memory = PageMemory.For(active.Guid);
-            if (!string.IsNullOrEmpty(query) || memory.Category == category) return;
-            memory.Category = category; memory.Scroll = 0; memory.Focus = null; memory.Control = null;
-            BuildSettings(true, false);
         }
         private void OpenSettingsMenu()
         {
@@ -393,21 +327,21 @@ namespace OC2ModSettings
         private void CollectRightControls()
         {
             rightControls.Clear();
-            rightControls.Add(search); rightControls.Add(clearSearch); rightControls.Add(settingsButton); rightControls.Add(close);
-            if (categoryTabs.gameObject.activeSelf) foreach (T17Button tab in categoryButtons) rightControls.Add(tab);
+            if (active != null) { rightControls.Add(search); rightControls.Add(clearSearch); }
+            rightControls.Add(settingsButton); rightControls.Add(close);
             foreach (EditorRow editor in editors) rightControls.AddRange(editor.Controls);
         }
         private void WireNavigation()
         {
-            T17Button current = ActiveTab() ?? shortcutButton;
+            T17Button current = ActiveLeft() ?? shortcutButton;
             Selectable remembered = RememberedControl();
             for (int i = 0; i < tabs.Count; i++)
             {
                 Navigation n = new Navigation { mode = Navigation.Mode.Explicit };
                 n.selectOnUp = i > 0 ? tabs[i - 1] : shortcutButton; n.selectOnDown = i + 1 < tabs.Count ? tabs[i + 1] : shortcutButton;
-                ModPin pin = tabs[i].GetComponent<ModPin>();
                 n.selectOnRight = remembered; tabs[i].navigation = n;
             }
+            if (GroupsOpen) WireGroupNavigation(remembered);
             WireShortcut(remembered);
             for (int i = 0; i < rightControls.Count; i++)
             {
@@ -427,12 +361,12 @@ namespace OC2ModSettings
                     RefreshFeedback();
                 };
             }
-            Selectable firstSetting = categoryTabs.gameObject.activeSelf ? categoryButtons[0] : RememberedControl();
+            Selectable firstSetting = remembered;
             Navigation searchNav = search.navigation; searchNav.selectOnRight = clearSearch;
             searchNav.selectOnDown = firstSetting; search.navigation = searchNav;
             Navigation clearNav = clearSearch.navigation; clearNav.selectOnLeft = search; clearNav.selectOnRight = settingsButton;
             clearNav.selectOnUp = null; clearNav.selectOnDown = firstSetting; clearSearch.navigation = clearNav;
-            Navigation settingsNav = settingsButton.navigation; settingsNav.selectOnLeft = clearSearch; settingsNav.selectOnRight = close; settingsNav.selectOnUp = null;
+            Navigation settingsNav = settingsButton.navigation; settingsNav.selectOnLeft = active == null ? current : clearSearch; settingsNav.selectOnRight = close; settingsNav.selectOnUp = null;
             settingsNav.selectOnDown = firstSetting; settingsButton.navigation = settingsNav;
             Navigation closeNav = close.navigation; closeNav.selectOnLeft = settingsButton; closeNav.selectOnUp = null;
             closeNav.selectOnDown = firstSetting; close.navigation = closeNav;
@@ -472,7 +406,7 @@ namespace OC2ModSettings
                 if (target == null && editors.Count > 0) target = editors[0].First;
                 if (target == null && rightControls.Count > 0) target = rightControls[0];
             }
-            if (target == null) target = ActiveTab() ?? shortcutButton;
+            if (target == null) target = ActiveLeft() ?? shortcutButton;
             if (Domain != null && target != null) Domain.SetSelectedGameObject(target.gameObject);
         }
         private Selectable RememberedControl()
@@ -488,6 +422,6 @@ namespace OC2ModSettings
             return editor.First;
         }
         private T17Button ActiveTab() { int index = active == null ? -1 : mods.IndexOf(active); return index >= 0 && index < tabs.Count ? tabs[index] : null; }
-        private void FocusTab() { onRight = false; if (Domain != null) Domain.SetSelectedGameObject((ActiveTab() ?? shortcutButton).gameObject); }
+        private void FocusTab() { onRight = false; if (Domain != null) Domain.SetSelectedGameObject((ActiveLeft() ?? shortcutButton).gameObject); }
     }
 }

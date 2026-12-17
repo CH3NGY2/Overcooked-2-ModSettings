@@ -45,6 +45,21 @@ public sealed partial class ModSettingsUnityTests
         T17Scrollbar bar = page.Overlay.Root.Find("Dialog/Choices/VerticalScrollbar").GetComponent<T17Scrollbar>();
         Check(target != null && values.Count > 100 && bar.size < 1 && bar.GetDomain() == page.Domain,
             "KeyCode dropdown shows scrollable single-key choices on the current input domain");
+        RectTransform dialog = (RectTransform)page.Overlay.Root.Find("Dialog");
+        RectTransform choiceViewport = (RectTransform)content.parent;
+        Rect menu = BoundsIn(dialog, page.Right.Viewport), anchor = BoundsIn((RectTransform)list.transform, page.Right.Viewport);
+        Rect area = page.Right.Viewport.rect;
+        Check(Mathf.Abs(menu.xMin - anchor.xMin) < 1 && Mathf.Abs(menu.xMax - anchor.xMax) < 1
+            && menu.yMin >= area.yMin - 1 && menu.yMax <= area.yMax + 1
+            && (Mathf.Abs(menu.yMax - anchor.yMin) < 1 || Mathf.Abs(menu.yMin - anchor.yMax) < 1),
+            "overflowing dropdown stays anchored at the control width within the settings viewport");
+        float beforeWheel = ((RectTransform)content).anchoredPosition.y, settingsScroll = page.Right.Content.anchoredPosition.y;
+        ExecuteEvents.ExecuteHierarchy(choiceViewport.gameObject, new PointerEventData(page.Domain)
+            { scrollDelta = new Vector2(0, -1) }, ExecuteEvents.scrollHandler);
+        yield return null;
+        Check(((RectTransform)content).anchoredPosition.y > beforeWheel
+            && Mathf.Abs(page.Right.Content.anchoredPosition.y - settingsScroll) < .1f,
+            "wheel scrolls a long dropdown without moving the settings list underneath");
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "keycode-list.png")); yield return new WaitForEndOfFrame(); yield return null;
         ExecuteEvents.Execute(page.Overlay.Root.gameObject, OutsideOverlay(page), ExecuteEvents.pointerClickHandler);
         yield return null; yield return null;
@@ -87,7 +102,7 @@ public sealed partial class ModSettingsUnityTests
             "external page disable releases inline capture and restores idle label");
         Transform entrance = T17FrontendFlow.Instance.m_Rootmenu.transform.Find("WorldSpaceCanvas/Safezone_Rootmenu/RootTab/CustomizationOptions/ModSettingsEntry");
         Submit(entrance, page); yield return new WaitForSecondsRealtime(.35f); yield return null; yield return null;
-        Submit(page.Left.Content.Find("Mod_fixture.00"), page); yield return null; yield return null; yield return null;
+        OpenMod(page, "fixture.00"); yield return null; yield return null; yield return null;
         row = page.Right.Content.Find("Setting_Types_enum"); rebind = row.Find("Rebind").GetComponent<T17Button>();
         Submit(rebind, page); yield return null;
         NativeShortcut shortcut = (NativeShortcut)HarmonyLib.AccessTools.Field(typeof(ModSettingsPlugin), "shortcut").GetValue(ModSettingsPlugin.Instance);
@@ -95,7 +110,7 @@ public sealed partial class ModSettingsUnityTests
         Check(!page.gameObject.activeSelf && !domain.IsDisabled() && row.GetComponent<KeyCapture>() == null,
             "global fixed-key close takes priority over inline rebind and releases its exact input owner");
         Submit(entrance, page); yield return new WaitForSecondsRealtime(.35f); yield return null; yield return null;
-        Submit(page.Left.Content.Find("Mod_fixture.00"), page); yield return null; yield return null; yield return null;
+        OpenMod(page, "fixture.00"); yield return null; yield return null; yield return null;
         IDisposable noDefault = ModSettingsPlugin.Instance.ConfigureEntryV1(fixture["Types", "enum"],
             new Dictionary<string, object> { { "HideDefaultButton", true } });
         yield return new WaitForSecondsRealtime(.35f); yield return null;

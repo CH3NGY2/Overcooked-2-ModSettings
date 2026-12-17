@@ -27,6 +27,7 @@ public sealed partial class ModSettingsUnityTests
             bool late = false;
             using (client.SubscribeInputYield(value => late = value)) Check(late, "SDK subscription while open immediately sees true");
             yield return new WaitForSecondsRealtime(.35f);
+            OpenMod(page, "fixture.00"); yield return null; yield return null;
             Suppressor blocker = page.Domain.Disable(this);
             try
             {
@@ -39,7 +40,10 @@ public sealed partial class ModSettingsUnityTests
             page.Overlay.Choose("Input yield testing", new string[] { "Option" }, delegate {});
             IEnumerator cancel = ScriptInputYieldEscape(); while (cancel.MoveNext()) yield return cancel.Current;
             Check(!page.Overlay.IsOpen && Shortcut.ActivePage == page && states.Count == 2, "first Esc closes only the child overlay without releasing input");
-            AccessTools.Method(typeof(NativePage), "FocusTab").Invoke(page, null);
+            yield return null; yield return null;
+            cancel = ScriptInputYieldEscape(); while (cancel.MoveNext()) yield return cancel.Current;
+            Check(Shortcut.ActivePage == page && !GroupView(page).gameObject.activeSelf && client.ShouldYieldInput() && states.Count == 2,
+                "second Esc returns from groups to MOD list without releasing input");
             yield return null; yield return null;
             cancel = ScriptInputYieldEscape(); while (cancel.MoveNext()) yield return cancel.Current;
             Check(Shortcut.ActivePage == null && client.ShouldYieldInput() && states.Count == 2,

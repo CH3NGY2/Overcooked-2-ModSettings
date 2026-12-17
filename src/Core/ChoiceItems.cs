@@ -9,7 +9,6 @@ namespace OC2ModSettings
     // Values and their display names are sampled together. Translated labels never become config values.
     internal sealed class ChoiceItems
     {
-        internal string Title;
         internal object[] Values;
         internal string[] Names;
         private static readonly Dictionary<Type, PropertyInfo> properties = new Dictionary<Type, PropertyInfo>();
@@ -39,7 +38,7 @@ namespace OC2ModSettings
         {
             object[] values = ValuesFor(row.Entry);
             if (values == null) return null;
-            ChoiceItems result = new ChoiceItems { Title = row.DisplayName, Values = values, Names = new string[values.Length] };
+            ChoiceItems result = new ChoiceItems { Values = values, Names = new string[values.Length] };
             bool flags = row.Entry.SettingType.IsEnum && row.Entry.SettingType.IsDefined(typeof(FlagsAttribute), false);
             for (int i = 0; i < values.Length; i++)
                 result.Names[i] = (flags && EnumBits.Contains(row.Entry.BoxedValue, values[i]) ? "✓ " : "") + ValueCodec.Format(row, values[i]);

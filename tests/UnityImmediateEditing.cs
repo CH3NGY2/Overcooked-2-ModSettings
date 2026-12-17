@@ -96,7 +96,7 @@ public sealed partial class ModSettingsUnityTests
             ConfigEntry<int> value = failed.Bind("General", "Number", 2, "save failure"); failed.SaveOnConfigSet = autosave;
             IDisposable lease = ModSettingsPlugin.Instance.RegisterConfigV1("fixture.livefailure", "Live save failure", "", failed);
             yield return new WaitForSecondsRealtime(.35f);
-            Submit(page.Left.Content.Find("Mod_fixture.livefailure"), page); yield return null; yield return null; yield return null;
+            OpenMod(page, "fixture.livefailure"); yield return null; yield return null; yield return null;
             NativeTextInput input = page.Right.Content.Find("Setting_General_Number/ExactValue").GetComponent<NativeTextInput>();
             page.Domain.SetSelectedGameObject(input.gameObject); yield return null; yield return null;
             input.Begin(); input.EditKey(KeyCode.A, true, false); input.TypeText("3");
@@ -107,6 +107,6 @@ public sealed partial class ModSettingsUnityTests
                 "save failure keeps the actual error below the input instead of claiming validation success");
             input.Cancel(); lease.Dispose(); yield return new WaitForSecondsRealtime(.35f);
         }
-        Submit(page.Left.Content.Find("Mod_fixture.00"), page); yield return null; yield return null; yield return null;
+        OpenMod(page, "fixture.00"); yield return null; yield return null; yield return null;
     }
 }

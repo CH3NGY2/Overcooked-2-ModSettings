@@ -68,8 +68,8 @@ internal static partial class CoreTests
                 Check(row.GetActionName(action) == "ファイル操作" && row.GetActionCaption(action) == "ボタン" && row.DisplayName != row.GetActionName(action)
                     && row.Matches("ファイル操作", false) && !row.Matches("ボタン", false), "attached action title is searchable while its button label is independent");
                 ChoiceItems choices = ChoiceItems.Read(row);
-                Check(choices.Title == "ファイル倍率" && (string)choices.Values[1] == "far" && choices.Names[1] == "far",
-                    "localized dropdown title never replaces candidate values or labels");
+                Check(row.DisplayName == "ファイル倍率" && (string)choices.Values[1] == "far" && choices.Names[1] == "far",
+                    "localized setting name never replaces dropdown values or labels");
                 catalog.Translations.SetLanguage(SupportedLanguages.French);
                 Check(catalog.GetDisplayName(mod) == "English file mod" && row.DisplayName == "English API zoom"
                     && row.GetActionName(action) == "English file action" && row.DisplayDescription == "Raw help",
@@ -107,7 +107,7 @@ internal static partial class CoreTests
     private static bool ChoicesRetainIdentity(SettingRow row, ChoiceItems original)
     {
         ChoiceItems changed = ChoiceItems.Read(row);
-        return changed.SameValuesAs(original) && changed.Title != original.Title;
+        return changed.SameValuesAs(original);
     }
 
     private static void VerifyTranslationLanguages(ConfigCatalog catalog, string owner)

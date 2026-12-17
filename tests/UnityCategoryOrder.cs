@@ -26,10 +26,10 @@ public sealed partial class ModSettingsUnityTests
                 { "Version", 1 }, { "DisplayName", pass == 0 ? "检查更新" : "Check update" }, { "Execute", new Action(delegate {}) },
                 { "Category", captions[pass][3] }, { "CategoryOrder", 100 }, { "Order", 19 } }));
             yield return new WaitForSecondsRealtime(.4f); yield return null;
-            Submit(page.Left.Content.Find("Mod_fixture.categoryorder").GetComponent<T17Button>(), page);
+            OpenMod(page, "fixture.categoryorder");
             yield return new WaitForSecondsRealtime(.4f); yield return null;
             List<string> actual = new List<string>(); int lastSetting = -1, update = -1;
-            Transform strip = page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip");
+            Transform strip = GroupContent(page);
             for (int i = 0; i < strip.childCount; i++) actual.Add(strip.GetChild(i).GetComponentInChildren<T17Text>().text);
             for (int i = 0; i < page.Right.Content.childCount; i++)
             {
@@ -51,7 +51,7 @@ public sealed partial class ModSettingsUnityTests
         }
         foreach (IDisposable lease in metadata) lease.Dispose(); registration.Dispose();
         yield return new WaitForSecondsRealtime(.4f);
-        Submit(page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>(), page);
+        OpenMod(page, "fixture.00");
         yield return new WaitForSecondsRealtime(.4f);
     }
 }

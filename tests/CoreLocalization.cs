@@ -48,8 +48,8 @@ internal static partial class CoreTests
         Check(!translated.SameValuesAs(reordered) && reordered.Values[0].Equals("host")
             && translated.Values[0].Equals("default"), "candidate reordering is detected without mutating a captured selection snapshot");
         attributes.DispName = "模式"; row.Metadata = EntryMetadata.Read(entry, null);
-        Check(ChoiceItems.Read(row).Title == "模式" && entry.Definition.Section == "Original" && entry.Definition.Key == "Mode",
-            "choice title follows refreshed metadata while historical config identity stays stable");
+        Check(row.DisplayName == "模式" && entry.Definition.Section == "Original" && entry.Definition.Key == "Mode",
+            "setting name follows refreshed metadata while historical config identity stays stable");
         Check(ConfigCommit.Apply(row, reordered.Values[0]).Success && entry.Value == "host"
             && !file.SaveOnConfigSet && File.Exists(file.ConfigFilePath), "translated choice commits its original string through the real ConfigFile save path");
         ConfigEntry<LocalChoice> enumEntry = file.Bind("Original", "Enum", LocalChoice.Host, "enum");

@@ -7,15 +7,15 @@ namespace OC2ModSettings
     internal sealed class PinContextMenu : MonoBehaviour
     {
         private NativePage page;
-        private string guid;
+        private ModPin target;
         private T17Button action;
         private GameObject previousSelection;
-        internal static PinContextMenu Open(NativePage page, string guid, Vector2 screenPosition)
+        internal static PinContextMenu Open(NativePage page, ModPin target, Vector2 screenPosition)
         {
             Canvas canvas = page.GetComponentInParent<Canvas>();
             if (canvas == null) return null;
             PinContextMenu menu = new GameObject("ModPinContextMenu", typeof(RectTransform), typeof(Image), typeof(PinContextMenu)).GetComponent<PinContextMenu>();
-            menu.page = page; menu.guid = guid;
+            menu.page = page; menu.target = target;
             menu.previousSelection = page.Domain == null ? null : page.Domain.currentSelectedGameObject;
             RectTransform root = menu.transform as RectTransform;
             root.SetParent(canvas.transform, false); root.anchorMin = Vector2.zero; root.anchorMax = Vector2.one;
@@ -43,12 +43,12 @@ namespace OC2ModSettings
             return menu;
         }
 
-        private string Label() { return page.IsPinned(guid) ? Texts.Unpin : Texts.Pin; }
+        private string Label() { return target.IsPinned ? Texts.Unpin : Texts.Pin; }
         private void TogglePin()
         {
-            NativePage owner = page; string selected = guid;
+            NativePage owner = page; string guid = target.Guid, category = target.Category;
             Close();
-            owner.TogglePin(selected);
+            owner.TogglePin(guid, category);
         }
         private void Update()
         {

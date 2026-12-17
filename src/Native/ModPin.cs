@@ -8,15 +8,21 @@ namespace OC2ModSettings
     {
         internal T17Button Owner;
         internal T17Text Title;
-        internal string Guid;
+        internal string Guid, Category;
+        internal bool CanToggle { get { return Category != null || !PinnedMods.IsFixed(Guid); } }
+        internal bool IsSelected { get { return page.IsActiveNavigation(Guid, Category); } }
+        internal bool IsPinned { get { return page.IsPinned(Guid, Category); } }
+        private static readonly Color PinnedColor = new Color(1, .83f, .28f);
         private NativePage page;
         private Image selectedMark, pinnedMark;
         private Color titleColor;
 
         internal static ModPin Create(NativePage page, T17Button owner, string guid)
+        { return Create(page, owner, guid, null); }
+        internal static ModPin Create(NativePage page, T17Button owner, string guid, string category)
         {
             ModPin row = owner.gameObject.AddComponent<ModPin>();
-            row.page = page; row.Owner = owner; row.Guid = guid;
+            row.page = page; row.Owner = owner; row.Guid = guid; row.Category = category;
             row.Title = owner.GetComponentInChildren<T17Text>(true);
             row.titleColor = row.Title.color;
             row.selectedMark = CreateMark(owner.transform, "SelectedMark", 2);
@@ -32,24 +38,22 @@ namespace OC2ModSettings
             return image;
         }
 
-        internal void Refresh(bool selected, bool pinned)
+        internal void Refresh()
         {
-            if (selectedMark != null)
-            {
-                selectedMark.enabled = selected;
-                selectedMark.color = page.Palette.Highlight;
-                pinnedMark.enabled = pinned || PinnedMods.IsFixed(Guid);
-                pinnedMark.color = new Color(1, .83f, .28f);
-            }
-            Title.color = pinned || PinnedMods.IsFixed(Guid) ? new Color(1, .83f, .28f) : titleColor;
+            bool pinned = !CanToggle || IsPinned;
+            selectedMark.enabled = IsSelected;
+            selectedMark.color = page.Palette.Highlight;
+            pinnedMark.enabled = pinned;
+            pinnedMark.color = PinnedColor;
+            Title.color = pinned ? PinnedColor : titleColor;
             SettingsControlFeedback feedback = Owner.GetComponent<SettingsControlFeedback>();
             if (feedback != null) feedback.RefreshState();
         }
 
         public void OnPointerClick(PointerEventData data)
         {
-            if (data.button == PointerEventData.InputButton.Right && !PinnedMods.IsFixed(Guid))
-                page.OpenPinMenu(Guid, data.position);
+            if (data.button == PointerEventData.InputButton.Right && CanToggle)
+                page.OpenPinMenu(this, data.position);
         }
     }
 }

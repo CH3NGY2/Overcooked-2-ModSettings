@@ -26,8 +26,6 @@ namespace OC2ModSettings
         private T17Text help;
         private NativeTextInput search;
         private T17Button clearSearch, close, settingsButton;
-        private RectTransform categoryTabs;
-        private readonly List<T17Button> categoryButtons = new List<T17Button>();
         private SettingsActionMenu settingsMenu;
         private OverlayDismiss outsideDismiss;
         private SupportedLanguages language;
@@ -93,9 +91,9 @@ namespace OC2ModSettings
             RectTransform area = NativeUi.Rect(body, "ModSettingsContent", new Vector2(ContentLeftAnchor, .18f), new Vector2(.97f, HeaderControlAnchor));
             // Share the top controls' anchor; keep only a small gap below their lower edge.
             area.offsetMax = new Vector2(0, -HeaderControlHeight * .5f - ContentTopGap);
-            Left = new ScrollColumn(area, "Mods", Vector2.zero, new Vector2(.28f, 1));
-            categoryTabs = NativeUi.Rect(area, "CategoryTabs", new Vector2(.30f, 1), Vector2.one);
-            categoryTabs.offsetMin = new Vector2(0, -48);
+            Vector2 leftMax = new Vector2(.28f, 1);
+            Left = new ScrollColumn(area, "Mods", Vector2.zero, leftMax);
+            BuildGroupNavigation(area, leftMax);
             Right = new ScrollColumn(area, "Settings", new Vector2(.30f, 0), Vector2.one);
             Left.AddScrollbar(ScrollbarTemplate, Palette.Normal); Right.AddScrollbar(ScrollbarTemplate, Palette.Normal);
             search = NativeTextInput.Create(this, body, "Search", query, Texts.Search);
@@ -144,7 +142,7 @@ namespace OC2ModSettings
                 outsideDismiss.Initialize(transform.Find("SettingsBody") as RectTransform, Domain,
                     delegate { Hide(true, false); }, delegate { return !Overlay.IsOpen; }, ContainsPanel);
                 AcquireGameplayInput(); host.Show(); gameObject.SetActive(true);
-                Left.Bar.SetEventSystem(Domain); Right.Bar.SetEventSystem(Domain);
+                Left.Bar.SetEventSystem(Domain); Right.Bar.SetEventSystem(Domain); groupList.Bar.SetEventSystem(Domain);
                 foreach (T17Button button in GetComponentsInChildren<T17Button>(true)) button.SetEventSystem(Domain);
                 RefreshContent(); KeyboardFeedback();
             }
@@ -160,6 +158,7 @@ namespace OC2ModSettings
             if (EndShortcutCapture()) return;
             if (search != null && search.HasPending) { search.Cancel(); return; }
             foreach (EditorRow editor in editors) if (editor.CancelPending()) return;
+            if (GroupsOpen) { BackToMods(); return; }
             if (onRight) { FocusTab(); return; }
             Hide(true, false);
         }
@@ -208,6 +207,7 @@ namespace OC2ModSettings
         protected override void Update()
         {
             base.Update();
+            UpdateListFade();
             if (inputDirty) RefreshInputBindings();
             bool keyboardCancel = Input.GetKeyUp(KeyCode.Escape);
             bool mappedCancel = cancelButton != null && cancelButton.JustReleased();
@@ -231,14 +231,14 @@ namespace OC2ModSettings
             {
                 GameObject selected = Domain == null ? null : Domain.currentSelectedGameObject;
                 ModPin row = selected == null ? null : selected.GetComponent<ModPin>();
-                if (row != null && !PinnedMods.IsFixed(row.Guid))
+                if (row != null && row.CanToggle)
                 {
                     RectTransform rect = row.Owner.transform as RectTransform;
                     Canvas canvas = row.GetComponentInParent<Canvas>();
                     GraphicRaycaster raycaster = canvas == null ? null : canvas.GetComponent<GraphicRaycaster>();
                     Camera camera = canvas == null || canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null
                         : raycaster == null ? canvas.worldCamera : raycaster.eventCamera;
-                    OpenPinMenu(row.Guid, RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center)));
+                    OpenPinMenu(row, RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center)));
                 }
             }
             if (!gameObject.activeInHierarchy || rebuilding || Time.realtimeSinceStartup < nextRefresh) return;
@@ -273,6 +273,8 @@ namespace OC2ModSettings
             MenuName = Texts.Title;
             NativeUi.Label(bannerTitle.transform, Texts.PanelTitle);
             search.SetPlaceholder(Texts.Search); NativeUi.Label(close.transform, Texts.Close);
+            NativeUi.Label(backToMods.transform, Texts.BackToMods);
+            Transform chooseMod = Right.Content.Find("ChooseMod"); if (chooseMod != null) NativeUi.Label(chooseMod, Texts.ChooseMod);
             RefreshShortcutKey();
             Transform empty = Right.Content.Find("Empty"); if (empty != null) NativeUi.Label(empty, Texts.Empty);
             foreach (EditorRow editor in editors) editor.RefreshLanguage();

@@ -36,7 +36,7 @@ public sealed partial class ModSettingsUnityTests
                 yield return new WaitForSecondsRealtime(.35f);
                 Transform tab = page.Left.Content.Find("Mod_" + owner);
                 Check(tab != null, "shortcut fixture is discovered through the real registry");
-                Submit(tab, page); yield return null; yield return null; yield return null;
+                ShowModList(page); Submit(tab, page); yield return null; yield return null; yield return null;
                 RectTransform body = page.transform.Find("SettingsBody") as RectTransform;
                 T17Text help = body.Find("Explanation/Help").GetComponent<T17Text>();
                 RectTransform singleRow = page.Right.Content.Find("Setting_Bindings_Single") as RectTransform;
@@ -224,7 +224,7 @@ public sealed partial class ModSettingsUnityTests
             }
         }
         yield return new WaitForSecondsRealtime(.35f);
-        Submit(page.Left.Content.Find("Mod_fixture.00"), page); yield return null; yield return null; yield return null;
+        OpenMod(page, "fixture.00"); yield return null; yield return null; yield return null;
     }
 
     private KeyCode[] UnusedShortcutTestKeys(NativePage page)

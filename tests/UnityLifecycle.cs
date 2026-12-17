@@ -18,6 +18,7 @@ public sealed partial class ModSettingsUnityTests
         int oldId = oldRoot.GetInstanceID();
         NativePage retained = Shortcut.CachedPage;
         Shortcut.Open(); yield return null; yield return null;
+        ShowModList(retained);
         VerifyFontAssets(retained, "before native scene unload");
         int pageId = retained.GetInstanceID(), domainId = retained.Domain.GetInstanceID();
         LoadingScreenFlow.LoadScene("StartScreen", GameState.NotSet);
@@ -102,17 +103,18 @@ public sealed partial class ModSettingsUnityTests
     private IEnumerator VerifyLifecycle(NativePage page, T17Button entrance, FrontendRootMenu root)
     {
         T17Button tab = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>();
-        Submit(tab, page); yield return null; yield return null; yield return null;
-        page.Domain.SetSelectedGameObject(tab.gameObject); yield return null; yield return null;
-        Move(tab, page, MoveDirection.Right, Vector2.right); yield return null; yield return null;
+        ShowModList(page); Submit(tab, page); yield return null; yield return null; yield return null;
+        Transform group = GroupContent(page).Find("Group_Types");
+        page.Domain.SetSelectedGameObject(group.gameObject); yield return null; yield return null;
+        Move(group, page, MoveDirection.Right, Vector2.right); yield return null; yield return null;
         Check(page.Domain.currentSelectedGameObject != null && page.Domain.currentSelectedGameObject.transform.IsChildOf(page.Right.Content),
-            "native right from a MOD row enters the remembered setting directly");
+            "native right from a group enters the remembered setting directly");
         // The remembered child may be inside a compound row; its first control owns the cross-column edge.
         NativeTextInput firstAxis = page.Right.Content.Find("Setting_Types_vector3").GetComponentsInChildren<NativeTextInput>()[0];
         page.Domain.SetSelectedGameObject(firstAxis.gameObject); yield return null; yield return null;
         Move(firstAxis, page, MoveDirection.Left, Vector2.left);
         yield return null; yield return null;
-        Check(page.Domain.currentSelectedGameObject == tab.gameObject, "unconsumed native left returns to active tab");
+        Check(page.Domain.currentSelectedGameObject == group.gameObject, "unconsumed native left returns to the current group");
         NativeTextInput text = page.Right.Content.Find("Setting_Types_string").GetComponentInChildren<NativeTextInput>();
         text.Begin();
         // The independent page owns its cancel callback; BaseMenuBehaviour's dispatch requires
@@ -144,12 +146,12 @@ public sealed partial class ModSettingsUnityTests
         ConfigEntry<bool> failing = failed.Bind("General", "Enabled", false, "Save failure");
         IDisposable failingLease = ModSettingsPlugin.Instance.RegisterConfigV1("fixture.failure", "Save failure", "", failed);
         yield return new WaitForSecondsRealtime(.3f);
-        Submit(page.Left.Content.Find("Mod_fixture.failure"), page); yield return null; yield return null; yield return null;
+        OpenMod(page, "fixture.failure"); yield return null; yield return null; yield return null;
         Submit(page.Right.Content.Find("Setting_General_Enabled/Toggle"), page);
         T17Text explanation = (T17Text)AccessTools.Field(typeof(NativePage), "help").GetValue(page);
         Check(failing.Value && explanation.color.r > explanation.color.g, "save failure shows error and retains actual mutated value");
         failingLease.Dispose(); yield return new WaitForSecondsRealtime(.3f);
-        tab = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>(); Submit(tab, page); yield return null; yield return null; yield return null;
+        tab = page.Left.Content.Find("Mod_fixture.00").GetComponent<T17Button>(); ShowModList(page); Submit(tab, page); yield return null; yield return null; yield return null;
         Submit(page.Right.Content.Find("Setting_Types_shortcut/Capture"), page); yield return null;
         T17EventSystem domain = page.Domain;
         page.gameObject.SetActive(false); yield return null; yield return null;
@@ -159,7 +161,7 @@ public sealed partial class ModSettingsUnityTests
         bool priorBlock = T17FrontendFlow.Instance.BlockFocusKitchen;
         T17FrontendFlow.Instance.BlockFocusKitchen = true;
         Submit(entrance, page); yield return new WaitForSecondsRealtime(.3f);
-        Submit(page.Left.Content.Find("Mod_fixture.00"), page); yield return null; yield return null; yield return null;
+        OpenMod(page, "fixture.00"); yield return null; yield return null; yield return null;
         fixture["Types", "string"].BoxedValue = "changed before reset";
         AccessTools.Method(typeof(NativePage), "RestoreDefaults").Invoke(page, null); yield return null;
         Submit(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_0"), page); yield return null;

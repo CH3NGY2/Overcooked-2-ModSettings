@@ -68,7 +68,7 @@ public sealed partial class ModSettingsUnityTests
             IsolateLegacyLanguageRefresh(isolated);
             harmony.Patch(readLanguage, new HarmonyMethod(typeof(ModSettingsUnityTests), "OverrideLanguage"));
             yield return new WaitForSecondsRealtime(.4f);
-            Submit(page.Left.Content.Find("Mod_fixture.localization"), page); yield return new WaitForSecondsRealtime(.4f);
+            OpenMod(page, "fixture.localization"); yield return new WaitForSecondsRealtime(.4f);
             NativeTextInput search = page.transform.Find("SettingsBody/Search").GetComponent<NativeTextInput>();
             NativeTextInput numeric = page.Right.Content.Find("Setting_General_Number/ExactValue").GetComponent<NativeTextInput>();
             page.Domain.SetSelectedGameObject(numeric.gameObject); yield return null; yield return null;
@@ -123,25 +123,26 @@ public sealed partial class ModSettingsUnityTests
             ScreenCapture.CaptureScreenshot(Path.Combine(output, "shortcut-recording-french.png")); yield return new WaitForEndOfFrame(); yield return null;
             page.Cancel(); yield return null; yield return null;
             testLanguage = SupportedLanguages.English; yield return new WaitForSecondsRealtime(.4f);
-            Submit(page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip/Group_Language"), page);
+            Submit(GroupContent(page).Find("Group_Language"), page);
             Submit(page.Right.Content.Find("Setting_Language_Language/Dropdown"), page); yield return null; yield return null;
             Submit(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_1"), page);
             yield return new WaitForSecondsRealtime(.4f); yield return null;
-            Submit(page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip/Group_常用功能"), page);
+            Submit(GroupContent(page).Find("Group_常用功能"), page);
             yield return null; yield return null;
             Check(language.Value == "zh" && Caption(page.Right.Content.Find("Setting_General_Role/Dropdown")) == "游戏默认 ▾",
                 "selecting the MOD's real language dropdown refreshes other dropdown current values without Enter");
             Submit(page.Right.Content.Find("Setting_General_Role/Dropdown"), page); yield return null; yield return null;
             Check(Caption(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_1")) == "强制主机", "reopened candidates use the language chosen through the settings UI");
             page.Overlay.Close(); language.Value = "en"; yield return new WaitForSecondsRealtime(.4f); yield return null;
-            Submit(page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip/Group_General"), page);
+            Submit(GroupContent(page).Find("Group_General"), page);
             Submit(page.Right.Content.Find("Setting_General_Role/Dropdown"), page); yield return null; yield return null;
             Check(Caption(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_1")) == "Force host", "dropdown initially reads consumer English formatter");
             page.Overlay.FocusChoice(1); yield return null; yield return null;
             Transform originalOverlay = page.Overlay.Root;
             language.Value = "zh"; yield return new WaitForSecondsRealtime(.4f); yield return null; yield return null;
             Check(page.Overlay.IsOpen && page.Overlay.Root != originalOverlay
-                && Caption(page.Overlay.Root.Find("Dialog/Title")) == "角色", "SDK refresh rebuilds and restores the open dropdown with localized title");
+                && page.Overlay.Root.Find("Dialog/Title") == null && Caption(page.Right.Content.Find("Setting_General_Role/Name")) == "角色",
+                "SDK refresh restores the dropdown while its setting label carries the localized title");
             Check(Caption(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_1")) == "强制主机"
                 && page.Domain.currentSelectedGameObject.name == "Choice_1", "open dropdown follows consumer language and keeps focused value");
             Check(Caption(page.Right.Content.Find("Setting_General_Role/Dropdown")) == "游戏默认 ▾"
@@ -172,7 +173,7 @@ public sealed partial class ModSettingsUnityTests
             Check(Caption(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_0")) == "强制主机", "open dropdown detects candidate reordering without an API rebuild");
             Submit(page.Overlay.Root.Find("Dialog/Choices/Viewport/Content/Choice_0"), page);
             Check(role.Value == "host", "candidate reordering cannot redirect click to previous index value");
-            Submit(page.transform.Find("SettingsBody/ModSettingsContent/CategoryTabs/Viewport/Strip/Group_General"), page);
+            Submit(GroupContent(page).Find("Group_General"), page);
             yield return null; yield return null;
             Submit(page.Right.Content.Find("Setting_General_Color/PickColor"), page); yield return null; yield return null;
             ColorPicker picker = page.Overlay.Root.GetComponentInChildren<ColorPicker>(); Transform colorOverlay = page.Overlay.Root;

@@ -40,9 +40,14 @@ namespace OC2ModSettings
             rect.localScale = Vector3.one; rect.localRotation = Quaternion.identity;
             rect.anchorMin = new Vector2(1, 0); rect.anchorMax = Vector2.one; rect.pivot = new Vector2(.5f, .5f);
             rect.offsetMin = new Vector2(-22, 4); rect.offsetMax = new Vector2(-2, -4);
-            Viewport.offsetMax = new Vector2(-30, 0);
             Scroll.verticalScrollbar = Bar; Scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
-            copy.SetActive(true);
+            SetVerticalScrolling(true);
+        }
+        internal void SetVerticalScrolling(bool enabled)
+        {
+            Scroll.vertical = enabled;
+            Viewport.offsetMax = new Vector2(enabled && Bar != null ? -30 : 0, 0);
+            if (Bar != null) Bar.gameObject.SetActive(enabled);
         }
         internal void Height(float height) { Content.sizeDelta = new Vector2(0, height); }
         internal void Reveal(RectTransform row)

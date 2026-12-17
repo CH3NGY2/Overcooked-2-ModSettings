@@ -20,6 +20,8 @@ namespace OC2ModSettings
             t.Add(UiText.Refresh, new string[] { "Refresh", "Actualiser", "Aggiorna", "Aktualisieren", "Actualizar", "Обновить", "Atualizar", "Odśwież", "刷新", "更新", "새로 고침", "重新整理" });
             t.Add(UiText.Loading, new string[] { "Loading MOD settings…", "Chargement des paramètres…", "Caricamento impostazioni mod…", "Mod-Einstellungen werden geladen…", "Cargando ajustes de mods…", "Загрузка настроек модов…", "Carregando configurações de mods…", "Wczytywanie ustawień modów…", "正在读取 MOD 设置…", "MOD 設定を読み込み中…", "모드 설정 불러오는 중…", "正在讀取 MOD 設定…" });
             t.Add(UiText.Pin, new string[] { "Pin", "Épingler", "Fissa", "Anheften", "Fijar", "Закрепить", "Fixar", "Przypnij", "置顶", "ピン留め", "고정", "置頂" });
+            t.Add(UiText.ChooseMod, new string[] { "Select a MOD on the left to configure it.", "Sélectionnez un mod à gauche pour le configurer.", "Seleziona a sinistra la mod da configurare.", "Wähle links einen Mod zum Konfigurieren aus.", "Selecciona a la izquierda el mod que quieras configurar.", "Выберите мод слева, чтобы настроить его.", "Selecione à esquerda o mod que deseja configurar.", "Wybierz mod po lewej, aby go skonfigurować.", "请在左侧选择需要设置的 MOD", "左側から設定する MOD を選んでください。", "왼쪽에서 설정할 모드를 선택하세요.", "請在左側選擇要設定的 MOD" });
+            t.Add(UiText.BackToMods, new string[] { "MOD list", "Liste des mods", "Elenco mod", "Mod-Liste", "Lista de mods", "Список модов", "Lista de mods", "Lista modów", "MOD 列表", "MOD 一覧", "모드 목록", "MOD 清單" });
             t.Add(UiText.Unpin, new string[] { "Unpin", "Retirer l’épingle", "Rimuovi pin", "Lösen", "Desfijar", "Открепить", "Desafixar", "Odepnij", "取消置顶", "ピン留めを解除", "고정 해제", "取消置頂" });
         }
     }
